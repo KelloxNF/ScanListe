@@ -177,10 +177,11 @@ object Documents {
     // ------------------------------------------------------------------ Zählliste
 
     fun countSheet(inv: Inventory, zones: List<String>, out: OutputStream) {
+        // A4 Hochformat: Artikelnummer klein unter der Bezeichnung, damit die Bereichs-Spalten Platz haben
         val m = 36f
         val small = paint(7.5f, color = Color.DKGRAY)
         val stamp = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(Date())
-        val pdf = PdfWriter(landscape = true) { p ->
+        val pdf = PdfWriter(landscape = false) { p ->
             p.c.drawText("${inv.customer.name} · Stichtag ${Dates.display(inv.stichtag)} · erstellt $stamp", m, p.h - 20f, small)
             p.c.drawText("Seite ${p.pageNo}", p.w - m, p.h - 20f, paint(7.5f, color = Color.DKGRAY, align = Paint.Align.RIGHT))
         }
@@ -190,7 +191,7 @@ object Documents {
 
         // Kopf
         c().drawText("Inventur-Zählliste", m, 50f, paint(16f, bold = true))
-        c().drawText(inv.customer.name, m + 170f, 50f, paint(16f, bold = true))
+        c().drawText(fit(inv.customer.name, paint(16f, bold = true), right - m - 170f), m + 170f, 50f, paint(16f, bold = true))
         val lab = paint(9f, bold = true)
         val v = paint(9f)
         val info = listOf(
@@ -203,46 +204,50 @@ object Documents {
             "Uhrzeit:" to listOf(inv.timeFrom, inv.timeTo).filter { it.isNotBlank() }.joinToString(" – ").let { if (it.isEmpty()) "" else "$it Uhr" },
             "Status:" to (if (inv.closed) "abgeschlossen" else "in Bearbeitung"),
         )
+        val col2 = m + 262f
         var yy = 74f
         for (i in info.indices) {
-            c().drawText(info[i].first, m, yy, lab); c().drawText(fit(info[i].second, v, 190f), m + 62f, yy, v)
-            c().drawText(info2[i].first, m + 260f, yy, lab); c().drawText(fit(info2[i].second, v, right - 260f - (m + 315f)), m + 315f, yy, v)
+            c().drawText(info[i].first, m, yy, lab); c().drawText(fit(info[i].second, v, col2 - m - 70f), m + 62f, yy, v)
+            c().drawText(info2[i].first, col2, yy, lab); c().drawText(fit(info2[i].second, v, right - col2 - 55f), col2 + 55f, yy, v)
             yy += 13f
         }
         val sig = Paint().apply { color = Color.BLACK; strokeWidth = 0.6f }
-        c().drawText("Unterschrift Zähler:", right - 250f, 76f, lab); c().drawLine(right - 150f, 78f, right, 78f, sig)
-        c().drawText("Unterschrift Schreiber:", right - 250f, 100f, lab); c().drawLine(right - 150f, 102f, right, 102f, sig)
+        c().drawText("Unterschrift Zähler:", m, 132f, lab); c().drawLine(m + 98f, 134f, col2 - 20f, 134f, sig)
+        c().drawText("Unterschrift Schreiber:", col2, 132f, lab); c().drawLine(col2 + 112f, 134f, right, 134f, sig)
 
-        // Spalten
+        // Spalten: Bereiche so breit wie möglich, die Bezeichnung behält aber mindestens 110 pt
         data class Col(val title: String, val width: Float, val alignRight: Boolean)
-        val fixed = mutableListOf(Col("Nr.", 24f, true), Col("Artikelnummer", 112f, false))
-        val after = mutableListOf(Col("Soll", 46f, true))
-        zones.forEach { after.add(Col(it, 58f, true)) }
         val recount = inv.firstCounts.isNotEmpty()
-        if (recount) after.add(Col("1. Zählung", 56f, true))
-        after.add(Col("Gesamt", 48f, true)); after.add(Col("Differenz", 52f, true)); after.add(Col("Status", 74f, false))
-        val nameW = (right - m) - fixed.sumOf { it.width.toDouble() }.toFloat() - after.sumOf { it.width.toDouble() }.toFloat()
-        val cols = fixed + Col("Artikel", nameW, false) + after
-        val rowH = 15f
-        val headPaint = paint(8.5f, bold = true, color = Color.WHITE)
+        val nr = Col("Nr.", 20f, true)
+        val tail = mutableListOf(Col("Gesamt", 40f, true), Col("Differenz", 42f, true), Col("Status", 58f, false))
+        if (recount) tail.add(0, Col("1. Zählung", 44f, true))
+        val soll = Col("Soll", 36f, true)
+        val fixedW = nr.width + soll.width + tail.sumOf { it.width.toDouble() }.toFloat()
+        val zoneW = if (zones.isEmpty()) 0f else minOf(50f, (right - m - fixedW - 110f) / zones.size).coerceAtLeast(30f)
+        val nameW = (right - m) - fixedW - zoneW * zones.size
+        val cols = listOf(nr, Col("Artikel / Artikelnummer", nameW, false), soll) + zones.map { Col(it, zoneW, true) } + tail
+        val rowH = 22f
+        val headH = 17f
+        val headPaint = paint(7.5f, bold = true, color = Color.WHITE)
         val headFill = Paint().apply { color = Color.rgb(31, 56, 100) }
         val stripe = Paint().apply { color = Color.rgb(242, 244, 247) }
         val grid = Paint().apply { color = Color.rgb(190, 190, 190); strokeWidth = 0.4f }
-        val cellP = paint(8.5f)
+        val nameP = paint(8.5f, bold = true)
+        val skuP = paint(7f, color = Color.DKGRAY)
         val cellR = paint(8.5f, align = Paint.Align.RIGHT)
         val cellB = paint(8.5f, bold = true, align = Paint.Align.RIGHT)
 
         fun header() {
-            c().drawRect(m, pdf.y, right, pdf.y + rowH + 2f, headFill)
+            c().drawRect(m, pdf.y, right, pdf.y + headH, headFill)
             var x = m
             for (col in cols) {
                 val hp = Paint(headPaint).apply { textAlign = if (col.alignRight) Paint.Align.RIGHT else Paint.Align.LEFT }
-                c().drawText(col.title, if (col.alignRight) x + col.width - 4f else x + 4f, pdf.y + 11.5f, hp)
+                c().drawText(fit(col.title, hp, col.width - 6f), if (col.alignRight) x + col.width - 3f else x + 3f, pdf.y + 11.5f, hp)
                 x += col.width
             }
-            pdf.y += rowH + 2f
+            pdf.y += headH
         }
-        pdf.y = 120f
+        pdf.y = 150f
         header()
         val rows = inv.docArticles()
         rows.forEachIndexed { i, a ->
@@ -250,23 +255,29 @@ object Documents {
             if (i % 2 == 1) c().drawRect(m, pdf.y, right, pdf.y + rowH, stripe)
             val ist = inv.counted(a.sku)
             val st = inv.status(a)
-            val values = mutableListOf((i + 1).toString(), a.sku, a.name, fmt(a.soll))
+            val values = mutableListOf((i + 1).toString(), a.name, fmt(a.soll))
             zones.forEach { z -> values.add(inv.zoneQty(a.sku, z)?.let { fmt(it) } ?: "") }
             if (recount) values.add(inv.firstCounts[a.sku]?.let { fmt(it) } ?: "")
             values.add(ist?.let { fmt(it) } ?: "")
             values.add(ist?.let { val d = it - a.soll; if (d > 0) "+${fmt(d)}" else fmt(d) } ?: "")
             values.add(inv.docStatus(a))
             var x = m
+            val base = pdf.y + 14f   // Grundlinie für einzeilige Zellen (mittig in der 22-pt-Zeile)
             cols.forEachIndexed { j, col ->
-                val p = when {
-                    col.title == "Gesamt" -> cellB
-                    col.title == "Status" -> paint(8.5f, bold = true, color = if (inv.isZeroOnly(a)) Color.DKGRAY else statusColor(st))
-                    col.title == "Differenz" && ist != null && ist != a.soll -> paint(8.5f, bold = true, color = Color.rgb(156, 0, 6), align = Paint.Align.RIGHT)
-                    col.alignRight -> cellR
-                    else -> cellP
+                if (j == 1) {
+                    // Bezeichnung fett, darunter klein die Artikelnummer
+                    c().drawText(fit(a.name, nameP, col.width - 8f), x + 4f, pdf.y + 10f, nameP)
+                    c().drawText(fit(a.sku, skuP, col.width - 8f), x + 4f, pdf.y + 18.5f, skuP)
+                } else {
+                    val p = when {
+                        col.title == "Gesamt" -> cellB
+                        col.title == "Status" -> paint(7.5f, bold = true, color = if (inv.isZeroOnly(a)) Color.DKGRAY else statusColor(st))
+                        col.title == "Differenz" && ist != null && ist != a.soll -> paint(8.5f, bold = true, color = Color.rgb(156, 0, 6), align = Paint.Align.RIGHT)
+                        col.alignRight -> cellR
+                        else -> paint(8.5f)
+                    }
+                    c().drawText(fit(values[j], p, col.width - 6f), if (col.alignRight) x + col.width - 3f else x + 3f, base, p)
                 }
-                val text = fit(values[j], p, col.width - 8f)
-                c().drawText(text, if (col.alignRight) x + col.width - 4f else x + 4f, pdf.y + 10.5f, p)
                 x += col.width
             }
             c().drawLine(m, pdf.y + rowH, right, pdf.y + rowH, grid)
