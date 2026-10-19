@@ -136,11 +136,13 @@ object Documents {
     // ------------------------------------------------------------------ Zählliste
 
     fun countSheet(inv: Inventory, zones: List<String>, out: OutputStream) {
-        // A4 Hochformat: Artikelnummer klein unter der Bezeichnung, damit die Bereichs-Spalten Platz haben
+        // A4 Hochformat: Artikelnummer klein unter der Bezeichnung, damit die Bereichs-Spalten Platz haben.
+        // Passen sehr viele Zählbereiche nicht mehr ins Hochformat, wird automatisch quer gedruckt.
         val m = 36f
         val small = paint(7.5f, color = Color.DKGRAY)
         val stamp = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(Date())
-        val pdf = PdfWriter(landscape = false) { p ->
+        val recount = inv.firstCounts.isNotEmpty()
+        val pdf = PdfWriter(landscape = !countSheetFitsPortrait(zones.size, recount)) { p ->
             p.c.drawText("${inv.customer.name} · Stichtag ${Dates.display(inv.stichtag)} · erstellt $stamp", m, p.h - 20f, small)
             p.c.drawText("Seite ${p.pageNo}", p.w - m, p.h - 20f, paint(7.5f, color = Color.DKGRAY, align = Paint.Align.RIGHT))
         }
@@ -176,13 +178,12 @@ object Documents {
 
         // Spalten: Bereiche so breit wie möglich, die Bezeichnung behält aber mindestens 110 pt
         data class Col(val title: String, val width: Float, val alignRight: Boolean)
-        val recount = inv.firstCounts.isNotEmpty()
         val nr = Col("Nr.", 20f, true)
         val tail = mutableListOf(Col("Gesamt", 40f, true), Col("Differenz", 42f, true), Col("Status", 58f, false))
         if (recount) tail.add(0, Col("1. Zählung", 44f, true))
         val soll = Col("Soll", 36f, true)
         val fixedW = nr.width + soll.width + tail.sumOf { it.width.toDouble() }.toFloat()
-        val zoneW = if (zones.isEmpty()) 0f else minOf(50f, (right - m - fixedW - 110f) / zones.size).coerceAtLeast(30f)
+        val zoneW = if (zones.isEmpty()) 0f else minOf(50f, (right - m - fixedW - MIN_NAME) / zones.size).coerceAtLeast(MIN_ZONE)
         val nameW = (right - m) - fixedW - zoneW * zones.size
         val cols = listOf(nr, Col("Artikel / Artikelnummer", nameW, false), soll) + zones.map { Col(it, zoneW, true) } + tail
         val rowH = 22f
@@ -192,6 +193,11 @@ object Documents {
         val stripe = Paint().apply { color = Color.rgb(242, 244, 247) }
         val grid = Paint().apply { color = Color.rgb(190, 190, 190); strokeWidth = 0.4f }
         val nameP = paint(8.5f, bold = true)
+        // Farben je Status einmal anlegen statt je Zeile
+        val statusPaints = Status.values().associateWith { paint(7.5f, bold = true, color = statusColor(it)) }
+        val zeroPaint = paint(7.5f, bold = true, color = Color.DKGRAY)
+        val diffPaint = paint(8.5f, bold = true, color = Color.rgb(156, 0, 6), align = Paint.Align.RIGHT)
+        val cellL = paint(8.5f)
         val skuP = paint(7f, color = Color.DKGRAY)
         val cellR = paint(8.5f, align = Paint.Align.RIGHT)
         val cellB = paint(8.5f, bold = true, align = Paint.Align.RIGHT)
@@ -230,10 +236,10 @@ object Documents {
                 } else {
                     val p = when {
                         col.title == "Gesamt" -> cellB
-                        col.title == "Status" -> paint(7.5f, bold = true, color = if (inv.isZeroOnly(a)) Color.DKGRAY else statusColor(st))
-                        col.title == "Differenz" && ist != null && ist != a.soll -> paint(8.5f, bold = true, color = Color.rgb(156, 0, 6), align = Paint.Align.RIGHT)
+                        col.title == "Status" -> if (inv.isZeroOnly(a)) zeroPaint else statusPaints.getValue(st)
+                        col.title == "Differenz" && ist != null && ist != a.soll -> diffPaint
                         col.alignRight -> cellR
-                        else -> paint(8.5f)
+                        else -> cellL
                     }
                     c().drawText(fit(values[j], p, col.width - 6f), if (col.alignRight) x + col.width - 3f else x + 3f, base, p)
                 }
@@ -267,6 +273,18 @@ object Documents {
             }
         }
         pdf.write(out)
+    }
+
+    private const val MIN_NAME = 100f   // Mindestbreite der Spalte „Artikel“
+    private const val MIN_ZONE = 30f    // Mindestbreite je Zählbereich
+
+    /**
+     * Passt die Zählliste mit [zones] Bereichen ins Hochformat? Feste Spalten: Nr 20, Soll 36, Gesamt 40,
+     * Differenz 42, Status 58 (+ 1. Zählung 44). Sonst Querformat. Reine Rechnung, testbar.
+     */
+    fun countSheetFitsPortrait(zones: Int, recount: Boolean): Boolean {
+        val fixed = 20f + 36f + 40f + 42f + 58f + if (recount) 44f else 0f
+        return 595f - 2 * 36f - fixed - zones * MIN_ZONE >= MIN_NAME
     }
 
     private fun statusColor(s: Status) = when (s) {

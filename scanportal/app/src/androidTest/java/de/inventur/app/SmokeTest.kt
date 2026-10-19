@@ -95,6 +95,10 @@ class SmokeTest {
         sheet0.outputStream().use { Documents.countSheet(inv, Settings.zones(ctx), it) }
         assertTrue(renderPdf(stock0, "pdf_bestandsaufstellung_mit_0") >= 1)
         assertTrue(renderPdf(sheet0, "pdf_zaehlliste_mit_0") >= 1)
+        // Sehr viele Zählbereiche: automatisch Querformat
+        val sheetWide = File(shots, "zaehlliste_9_bereiche.pdf")
+        sheetWide.outputStream().use { Documents.countSheet(inv, (1..9).map { "Bereich $it" }, it) }
+        assertTrue(renderPdf(sheetWide, "pdf_zaehlliste_9_bereiche") >= 1)
         inv.includeZero = false
 
         // Bildschirme
