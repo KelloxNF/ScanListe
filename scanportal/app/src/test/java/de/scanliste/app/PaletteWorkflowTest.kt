@@ -112,7 +112,7 @@ class PaletteWorkflowTest {
             closed = true
         }
         val inv = Inventory(
-            id = "i", customer = Customer("Testkunde", "", ""), stichtag = "2026-09-30", letterDate = "2026-09-30",
+            id = "i", customer = Customer("Testkunde"), stichtag = "2026-09-30",
             counter = "", writer = "", place = "", timeFrom = "", timeTo = "", blind = false, closed = false,
             articles = mutableListOf(Article("A", "Box A", 5, 0)),
             counts = mutableListOf(CountEntry("A", "Versand", 2, t), CountEntry("A", "Lager", 1, t + 60_000)),

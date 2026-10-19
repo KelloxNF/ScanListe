@@ -13,7 +13,7 @@ class CountSessionTest {
 
     private fun session(vararg arts: Article) = CountSession(
         Inventory(
-            id = "t", customer = Customer("K", "", ""), stichtag = "2026-09-30", letterDate = "2026-09-30",
+            id = "t", customer = Customer("K"), stichtag = "2026-09-30",
             counter = "", writer = "", place = "", timeFrom = "", timeTo = "", blind = false, closed = true,
             articles = arts.toMutableList(), counts = mutableListOf(), estimated = mutableSetOf(),
             notes = mutableMapOf(), created = 0, updated = 0,

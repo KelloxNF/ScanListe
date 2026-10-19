@@ -25,10 +25,7 @@ class EditActivity : AppCompatActivity() {
     private var imported: List<Article>? = null
 
     private lateinit var customer: AutoCompleteTextView
-    private lateinit var street: EditText
-    private lateinit var city: EditText
     private lateinit var stichtag: EditText
-    private lateinit var letterDate: EditText
     private lateinit var counter: EditText
     private lateinit var writer: EditText
     private lateinit var place: EditText
@@ -38,8 +35,6 @@ class EditActivity : AppCompatActivity() {
     private lateinit var importInfo: TextView
 
     private var stichtagIso = Dates.today()
-    private var letterIso = Dates.today()
-    private var letterTouched = false
 
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) importFrom(uri)
@@ -53,7 +48,6 @@ class EditActivity : AppCompatActivity() {
         title = if (existing == null) "Neue Inventur" else "Kopfdaten"
 
         val form = vbox(16)
-        var known: List<Customer> = emptyList()
 
         form.addView(label("Kunde"))
         customer = AutoCompleteTextView(this).apply {
@@ -61,10 +55,6 @@ class EditActivity : AppCompatActivity() {
             textSize = 16f
             threshold = 1
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
-            setOnItemClickListener { parent, _, pos, _ ->
-                val name = parent.getItemAtPosition(pos) as String
-                known.firstOrNull { it.name == name }?.let { c -> street.setText(c.street); city.setText(c.city) }
-            }
         }
         form.addView(customer)
         // Bekannte Kunden im Hintergrund sammeln (liest alle gespeicherten Inventuren)
@@ -72,21 +62,13 @@ class EditActivity : AppCompatActivity() {
             val list = InventoryStore.customers(this)
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                known = list
                 customer.setAdapter(ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, list.map { it.name }))
             }
         }.start()
-        form.addView(label("Straße"))
-        street = field("Musterstraße 123").also { form.addView(it) }
-        form.addView(label("PLZ / Ort"))
-        city = field("12345 Musterstadt").also { form.addView(it) }
 
         form.addView(label("Stichtag"))
-        stichtag = dateField { iso -> stichtagIso = iso; if (!letterTouched && existing == null) { letterIso = iso; letterDate.setText(Dates.display(iso)) } }
+        stichtag = dateField { iso -> stichtagIso = iso }
         form.addView(stichtag)
-        form.addView(label("Briefdatum Anschreiben"))
-        letterDate = dateField { iso -> letterIso = iso; letterTouched = true }
-        form.addView(letterDate)
 
         form.addView(label("Zähler"))
         counter = field("Name").also { form.addView(it) }
@@ -131,16 +113,12 @@ class EditActivity : AppCompatActivity() {
         val inv = existing
         if (inv == null) {
             stichtag.setText(Dates.display(stichtagIso))
-            letterDate.setText(Dates.display(letterIso))
             blind.isChecked = false
             return
         }
         customer.setText(inv.customer.name)
-        street.setText(inv.customer.street)
-        city.setText(inv.customer.city)
-        stichtagIso = inv.stichtag; letterIso = inv.letterDate
+        stichtagIso = inv.stichtag
         stichtag.setText(Dates.display(inv.stichtag))
-        letterDate.setText(Dates.display(inv.letterDate))
         counter.setText(inv.counter); writer.setText(inv.writer); place.setText(inv.place)
         timeFrom.setText(inv.timeFrom); timeTo.setText(inv.timeTo)
         blind.isChecked = inv.blind
@@ -151,7 +129,7 @@ class EditActivity : AppCompatActivity() {
         isFocusable = false
         isClickable = true
         setOnClickListener {
-            val cur = Dates.parse(if (this === stichtag) stichtagIso else letterIso) ?: LocalDate.now()
+            val cur = Dates.parse(stichtagIso) ?: LocalDate.now()
             DatePickerDialog(this@EditActivity, { _, y, m, d ->
                 val iso = LocalDate.of(y, m + 1, d).toString()
                 setText(Dates.display(iso))
@@ -217,8 +195,8 @@ class EditActivity : AppCompatActivity() {
         }
         val target = inv ?: Inventory(
             id = InventoryStore.newId(),
-            customer = Customer(name, "", ""),
-            stichtag = stichtagIso, letterDate = letterIso,
+            customer = Customer(name),
+            stichtag = stichtagIso,
             counter = "", writer = "", place = "", timeFrom = "", timeTo = "",
             blind = false, closed = false,
             articles = mutableListOf(), counts = mutableListOf(),
@@ -226,9 +204,8 @@ class EditActivity : AppCompatActivity() {
             created = System.currentTimeMillis(), updated = System.currentTimeMillis(),
         )
         val oldName = inv?.customer?.name
-        target.customer = Customer(name, street.text.toString().trim(), city.text.toString().trim())
+        target.customer = Customer(name)
         target.stichtag = stichtagIso
-        target.letterDate = letterIso
         target.counter = counter.text.toString().trim()
         target.writer = writer.text.toString().trim()
         target.place = place.text.toString().trim()

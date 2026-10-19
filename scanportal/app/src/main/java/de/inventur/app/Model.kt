@@ -22,8 +22,6 @@ data class CountEntry(
 
 data class Customer(
     val name: String,
-    val street: String,
-    val city: String,
 )
 
 enum class Status(val label: String) {
@@ -52,14 +50,13 @@ data class Summary(
         }
 }
 
-/** Eine Zeile im Anschreiben: volle Artikelbezeichnung und gezählte Menge. */
-data class LetterRow(val name: String, val qty: Int)
+/** Eine Zeile der Bestandsaufstellung: Artikelnummer, volle Bezeichnung und gezählter Bestand. */
+data class StockRow(val sku: String, val name: String, val qty: Int)
 
 class Inventory(
     val id: String,
     var customer: Customer,
     var stichtag: String,          // yyyy-MM-dd
-    var letterDate: String,        // yyyy-MM-dd
     var counter: String,
     var writer: String,
     var place: String,
@@ -73,7 +70,7 @@ class Inventory(
     val notes: MutableMap<String, String>,
     var created: Long,
     var updated: Long,
-    /** Auch Artikel mit Bestand 0 (ungezählt) in Anschreiben, Zählliste und CSV aufführen. */
+    /** Auch Artikel mit Bestand 0 (ungezählt) in Bestandsaufstellung, Zählliste und CSV aufführen. */
     var includeZero: Boolean = false,
     /** Nachzählung: die erste gezählte Gesamtmenge je Artikel, bevor neu gezählt wurde. */
     val firstCounts: MutableMap<String, Int> = mutableMapOf(),
@@ -180,12 +177,12 @@ class Inventory(
     }
 
     /**
-     * Zeilen fürs Anschreiben: je Artikel der Zählliste eine Zeile mit voller Bezeichnung
-     * (wie in der App, also auch mit „Ref“) und gezählter Menge, in der Reihenfolge des Systembestands.
+     * Zeilen der Bestandsaufstellung: je Artikel der Zählliste Artikelnummer, volle Bezeichnung
+     * (wie in der App, also auch mit „Ref“) und gezählter Bestand, in der Reihenfolge des Systembestands.
      */
-    fun letterRows(): List<LetterRow> = docArticles().map { LetterRow(it.name, counted(it.sku) ?: 0) }
+    fun stockRows(): List<StockRow> = docArticles().map { StockRow(it.sku, it.name, counted(it.sku) ?: 0) }
 
-    /** Artikel für Anschreiben, Zählliste und CSV: die Zählliste, auf Wunsch plus alle mit Bestand 0. */
+    /** Artikel für Bestandsaufstellung, Zählliste und CSV: die Zählliste, auf Wunsch plus alle mit Bestand 0. */
     fun docArticles(): List<Article> = if (includeZero) articles.toList() else listArticles()
 
     /** Mit Bestand 0 importiert und nicht gezählt – nur aufgeführt, wenn [includeZero] an ist. */

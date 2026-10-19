@@ -7,7 +7,7 @@ import android.view.MenuItem
 import android.widget.ScrollView
 import androidx.appcompat.app.AppCompatActivity
 
-/** Feste Angaben: Absender, Fußzeile und Geschäftsführung fürs Anschreiben, Zählbereiche. */
+/** Feste Angaben: Absenderzeile (Packliste, Tagesbericht) und Zählbereiche. */
 class SettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -17,21 +17,9 @@ class SettingsActivity : AppCompatActivity() {
         title = "Einstellungen"
 
         val form = vbox(16)
-        form.addView(label("Absenderzeile (klein über der Kundenadresse)"))
+        form.addView(label("Absenderzeile (auf Packliste und Tagesbericht)"))
         val sender = field("Firma GmbH | Straße 1 | 12345 Ort").apply { setText(Settings.sender(this@SettingsActivity)) }
         form.addView(sender)
-
-        form.addView(label("Geschäftsführer (unter der Unterschriftslinie)"))
-        val ceo = field("Vorname Nachname").apply { setText(Settings.ceo(this@SettingsActivity)) }
-        form.addView(ceo)
-
-        form.addView(label("Fußzeile Anschreiben (mehrzeilig, optional)"))
-        val footer = field("Firma GmbH · Geschäftsführer … · USt-IdNr. …", multiLine = true).apply {
-            minLines = 3
-            maxLines = 6
-            setText(Settings.footer(this@SettingsActivity))
-        }
-        form.addView(footer)
 
         form.addView(label("Zählbereiche (mit Komma getrennt)"))
         val zones = field(Settings.DEFAULT_ZONES).apply {
@@ -42,7 +30,7 @@ class SettingsActivity : AppCompatActivity() {
         form.addView(text("Standard: Versand,Lager,Außenlager – z. B. auch Halle 1,Halle 2,Technik", 12f, color = Colors.grey))
 
         form.addView(button("Speichern") {
-            Settings.save(this, sender.text.toString(), footer.text.toString(), ceo.text.toString(), zones.text.toString())
+            Settings.save(this, sender.text.toString(), zones.text.toString())
             toast("Gespeichert")
             finish()
         }.apply { minHeight = dp(56) })

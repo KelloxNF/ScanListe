@@ -49,7 +49,7 @@ class RoundTripTest {
 
     @Test fun inventoryKeepsEverything() {
         val inv = Inventory(
-            id = "inv1", customer = Customer("Testkunde", "Straße 1", "12345 Ort"), stichtag = "2026-09-30", letterDate = "2026-10-01",
+            id = "inv1", customer = Customer("Testkunde"), stichtag = "2026-09-30",
             counter = "Holly", writer = "Luke", place = "Halle", timeFrom = "08:00", timeTo = "11:00", blind = true, closed = true,
             articles = mutableListOf(Article("A", "Box A", 10, 2), Article("B", "Box B", 0, 0)),
             counts = mutableListOf(CountEntry("A", "Versand", 7, 5L), CountEntry("A", "Lager", 2, 6L)),
@@ -58,8 +58,8 @@ class RoundTripTest {
         )
         val r = roundTrip(InventoryStore.toJson(inv), InventoryStore::fromJson)
         assertEquals(inv.customer, r.customer)
-        assertEquals(listOf(inv.stichtag, inv.letterDate, inv.counter, inv.writer, inv.place, inv.timeFrom, inv.timeTo),
-            listOf(r.stichtag, r.letterDate, r.counter, r.writer, r.place, r.timeFrom, r.timeTo))
+        assertEquals(listOf(inv.stichtag, inv.counter, inv.writer, inv.place, inv.timeFrom, inv.timeTo),
+            listOf(r.stichtag, r.counter, r.writer, r.place, r.timeFrom, r.timeTo))
         assertEquals(true, r.blind); assertEquals(true, r.closed); assertEquals(true, r.includeZero)
         assertEquals(inv.articles, r.articles)
         assertEquals(inv.counts, r.counts)
@@ -77,7 +77,7 @@ class RoundTripTest {
         val r = InventoryStore.fromJson(old)
         assertEquals(false, r.includeZero)
         assertEquals(0, r.firstCounts.size)
-        assertEquals("2026-09-30", r.letterDate)
+        assertEquals("K", r.customer.name)   // alte Adressfelder werden ignoriert
         assertEquals(3, r.counted("A"))
     }
 }

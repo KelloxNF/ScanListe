@@ -55,18 +55,14 @@ class SmokeTest {
 
     @Test
     fun fullFlow() {
-        Settings.save(
-            ctx, "Sehrlocka GmbH | Walter-White-Street 22 | 12345 Antartica",
-            "Sehrlocka GmbH · Walter-White-Street 22 · 12345 Antartica\nGeschäftsführer: Anyone · USt-IdNr. DE302506362",
-            "Anyone", Settings.DEFAULT_ZONES,
-        )
+        Settings.save(ctx, "Sehrlocka GmbH | Walter-White-Street 22 | 12345 Antartica", Settings.DEFAULT_ZONES)
         val bytes = instr.context.assets.open("bestand_testkunde.xlsx").use { it.readBytes() }
         val imp = Importer.read(bytes)
         assertEquals(23, imp.articles.size)
 
         val inv = Inventory(
-            id = "smoke", customer = Customer("Testkunde", "Musterstraße 123", "12345 Musterstadt"),
-            stichtag = "2026-09-30", letterDate = "2026-09-30", counter = "Holly Molly", writer = "Lucky Luke",
+            id = "smoke", customer = Customer("Testkunde"),
+            stichtag = "2026-09-30", counter = "Holly Molly", writer = "Lucky Luke",
             place = "Hauptgebäude", timeFrom = "08:00", timeTo = "11:00", blind = false, closed = false,
             articles = imp.articles.toMutableList(), counts = mutableListOf(), estimated = mutableSetOf(),
             notes = mutableMapOf(), created = 1, updated = 1,
@@ -85,19 +81,19 @@ class SmokeTest {
         InventoryStore.save(ctx, inv)
 
         // PDFs
-        val letter = File(shots, "anschreiben.pdf")
-        letter.outputStream().use { Documents.letter(inv, Settings.sender(ctx), Settings.footer(ctx), Settings.ceo(ctx), it) }
+        val stock = File(shots, "bestandsaufstellung.pdf")
+        stock.outputStream().use { Documents.stockList(inv, it) }
         val sheet = File(shots, "zaehlliste.pdf")
         sheet.outputStream().use { Documents.countSheet(inv, Settings.zones(ctx), it) }
-        assertTrue(renderPdf(letter, "pdf_anschreiben") >= 1)
+        assertTrue(renderPdf(stock, "pdf_bestandsaufstellung") >= 1)
         assertTrue(renderPdf(sheet, "pdf_zaehlliste") >= 1)
         // Option „Artikel mit Bestand 0 aufführen“
         inv.includeZero = true
-        val letter0 = File(shots, "anschreiben_mit_0.pdf")
-        letter0.outputStream().use { Documents.letter(inv, Settings.sender(ctx), Settings.footer(ctx), Settings.ceo(ctx), it) }
+        val stock0 = File(shots, "bestandsaufstellung_mit_0.pdf")
+        stock0.outputStream().use { Documents.stockList(inv, it) }
         val sheet0 = File(shots, "zaehlliste_mit_0.pdf")
         sheet0.outputStream().use { Documents.countSheet(inv, Settings.zones(ctx), it) }
-        assertTrue(renderPdf(letter0, "pdf_anschreiben_mit_0") >= 1)
+        assertTrue(renderPdf(stock0, "pdf_bestandsaufstellung_mit_0") >= 1)
         assertTrue(renderPdf(sheet0, "pdf_zaehlliste_mit_0") >= 1)
         inv.includeZero = false
 

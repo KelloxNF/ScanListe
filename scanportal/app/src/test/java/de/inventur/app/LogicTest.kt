@@ -22,8 +22,8 @@ class LogicTest {
     )
 
     private fun inventory(articles: List<Article>) = Inventory(
-        id = "t", customer = Customer("Testkunde", "Musterstraße 123", "12345 Musterstadt"),
-        stichtag = "2026-09-30", letterDate = "2026-09-30", counter = "Holly Molly", writer = "Lucky Luke",
+        id = "t", customer = Customer("Testkunde"),
+        stichtag = "2026-09-30", counter = "Holly Molly", writer = "Lucky Luke",
         place = "Hauptgebäude", timeFrom = "08:00", timeTo = "11:00", blind = false, closed = false,
         articles = articles.toMutableList(), counts = mutableListOf(), estimated = mutableSetOf(),
         notes = mutableMapOf(), created = 0, updated = 0,
@@ -97,7 +97,7 @@ class LogicTest {
         assertNull(inv.counted("A1"))
     }
 
-    @Test fun letterRowsUseFullNamesAndCountedQuantity() {
+    @Test fun stockRowsUseSkuFullNamesAndCountedQuantity() {
         val inv = inventory(Importer.toArticles(exportRows).articles)
         inv.addCount(CountEntry("TST20002937Ref", "A", 49, 1))
         inv.addCount(CountEntry("TST20003013", "A", 26, 2))
@@ -106,13 +106,13 @@ class LogicTest {
         inv.addCount(CountEntry("TST4043972269040Ref", "A", 84, 5))
         assertEquals(
             listOf(
-                LetterRow("Fritz!Box 5530 Ref", 49),
-                LetterRow("FRITZ!Box 5590", 26),
-                LetterRow("FRITZ!Box 5590 Ref", 114),
-                LetterRow("FRITZ!Box 5690", 434),
-                LetterRow("waipu.tv 4K Stick Ref", 84),
+                StockRow("TST20002937Ref", "Fritz!Box 5530 Ref", 49),
+                StockRow("TST20003013", "FRITZ!Box 5590", 26),
+                StockRow("TST20003013Ref", "FRITZ!Box 5590 Ref", 114),
+                StockRow("TST20003096", "FRITZ!Box 5690", 434),
+                StockRow("TST4043972269040Ref", "waipu.tv 4K Stick Ref", 84),
             ),
-            inv.letterRows(),
+            inv.stockRows(),
         )
         assertEquals("Ohne Differenz", inv.summary().overall)
     }
@@ -125,7 +125,7 @@ class LogicTest {
         assertEquals("FRITZ!Box 5690 (Neuware)", a.name)
         assertEquals(434, a.soll)
         assertEquals(434, inv.counted("TST20003096"))
-        assertEquals("FRITZ!Box 5690 (Neuware)", inv.letterRows().first { it.qty == 434 }.name)
+        assertEquals("FRITZ!Box 5690 (Neuware)", inv.stockRows().first { it.qty == 434 }.name)
         inv.rename("TST20003096", "   ")
         assertEquals("FRITZ!Box 5690 (Neuware)", inv.article("TST20003096")!!.name)
     }
@@ -161,7 +161,7 @@ class XlsxTest {
 
 class FixesTest {
     private fun inv(articles: List<Article>) = Inventory(
-        id = "t", customer = Customer("K", "", ""), stichtag = "2026-09-30", letterDate = "2026-09-30",
+        id = "t", customer = Customer("K"), stichtag = "2026-09-30",
         counter = "", writer = "", place = "", timeFrom = "", timeTo = "", blind = false, closed = false,
         articles = articles.toMutableList(), counts = mutableListOf(), estimated = mutableSetOf(),
         notes = mutableMapOf(), created = 0, updated = 0,
@@ -216,7 +216,7 @@ class FixesTest {
 
 class UndoAndCompactTest {
     private fun inv() = Inventory(
-        id = "t", customer = Customer("K", "", ""), stichtag = "2026-09-30", letterDate = "2026-09-30",
+        id = "t", customer = Customer("K"), stichtag = "2026-09-30",
         counter = "", writer = "", place = "", timeFrom = "", timeTo = "", blind = false, closed = false,
         articles = mutableListOf(Article("A", "a", 5, 0), Article("B", "b", 5, 0)), counts = mutableListOf(),
         estimated = mutableSetOf(), notes = mutableMapOf(), created = 0, updated = 0,
@@ -256,7 +256,7 @@ class UndoAndCompactTest {
 
 class ThirdRoundTest {
     private fun inv(arts: List<Article>) = Inventory(
-        id = "t", customer = Customer("K", "", ""), stichtag = "2026-09-30", letterDate = "2026-09-30",
+        id = "t", customer = Customer("K"), stichtag = "2026-09-30",
         counter = "", writer = "", place = "", timeFrom = "", timeTo = "", blind = false, closed = false,
         articles = arts.toMutableList(), counts = mutableListOf(), estimated = mutableSetOf(),
         notes = mutableMapOf(), created = 0, updated = 0,
@@ -294,7 +294,7 @@ class ThirdRoundTest {
 class DeleteArticleTest {
     @Test fun removeArticleDropsEverything() {
         val i = Inventory(
-            id = "t", customer = Customer("K", "", ""), stichtag = "2026-09-30", letterDate = "2026-09-30",
+            id = "t", customer = Customer("K"), stichtag = "2026-09-30",
             counter = "", writer = "", place = "", timeFrom = "", timeTo = "", blind = false, closed = false,
             articles = mutableListOf(Article("A", "a", 5, 0), Article("B", "b", 3, 0)), counts = mutableListOf(),
             estimated = mutableSetOf(), notes = mutableMapOf(), created = 0, updated = 0,
@@ -304,7 +304,7 @@ class DeleteArticleTest {
         i.removeArticle("A")
         assertEquals(listOf("B"), i.listArticles().map { it.sku })
         assertNull(i.counted("A")); assertTrue("A" !in i.estimated); assertTrue("A" !in i.notes)
-        assertEquals(listOf(LetterRow("b", 3)), i.letterRows())
+        assertEquals(listOf(StockRow("B", "b", 3)), i.stockRows())
         assertEquals("Ohne Differenz", i.summary().overall)
     }
 }

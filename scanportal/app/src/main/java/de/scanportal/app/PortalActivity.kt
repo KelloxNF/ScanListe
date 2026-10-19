@@ -49,7 +49,7 @@ class PortalActivity : AppCompatActivity() {
         )
         root.addView(
             tile(
-                "Inventur", "Jahresinventur je Kunde zählen, Anschreiben und Zählliste erstellen",
+                "Inventur", "Jahresinventur je Kunde zählen, Bestandsaufstellung und Zählliste erstellen",
                 R.drawable.ic_tile_inventur, Color.rgb(31, 56, 100),
             ) { startActivity(Intent(this, de.inventur.app.MainActivity::class.java)) },
         )

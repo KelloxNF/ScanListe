@@ -81,96 +81,55 @@ object Documents {
         return "Inventur_${safe}_${inv.stichtag}"
     }
 
-    // ------------------------------------------------------------------ Anschreiben
+    // ------------------------------------------------------------------ Bestandsaufstellung
 
-    fun letter(inv: Inventory, sender: String, footer: String, ceo: String, out: OutputStream) {
-        val left = 70f
-        val right = 595f - 55f
-        val width = right - left
-        val body = paint(10.5f)
-        val bold = paint(10.5f, bold = true)
-        val small = paint(7f, color = Color.DKGRAY).apply { isUnderlineText = true }
-        val foot = paint(7f, color = Color.DKGRAY, align = Paint.Align.CENTER)
-        val lh = 15f
-
+    /**
+     * Bestandsaufstellung: nur Artikelnummer, Artikelbezeichnung und gezählter Bestand.
+     * Kopf mit Kunde und Stichtag, damit das Blatt zuzuordnen ist; Seitenzahl unten.
+     */
+    fun stockList(inv: Inventory, out: OutputStream) {
+        val m = 50f
+        val small = paint(7.5f, color = Color.DKGRAY)
         val pdf = PdfWriter(landscape = false) { p ->
-            if (footer.isNotBlank()) {
-                val lines = footer.lines().filter { it.isNotBlank() }
-                var fy = p.h - 30f - (lines.size - 1) * 9f
-                for (l in lines) { p.c.drawText(l.trim(), p.w / 2f, fy, foot); fy += 9f }
-            }
-            p.y = 70f
+            p.c.drawText("${inv.customer.name} · Stichtag ${Dates.display(inv.stichtag)}", m, p.h - 24f, small)
+            p.c.drawText("Seite ${p.pageNo}", p.w - m, p.h - 24f, paint(7.5f, color = Color.DKGRAY, align = Paint.Align.RIGHT))
         }
-        // Unterkante: Platz für die Fußzeile lassen
-        val footerLines = footer.lines().count { it.isNotBlank() }
-        val bottom = 842f - 45f - footerLines * 9f
         pdf.newPage()
         val c = { pdf.c }
+        val right = pdf.w - m
+        val bottom = pdf.h - 50f
 
-        // Absenderzeile + Anschrift (Fensterbereich nach DIN 5008)
-        pdf.y = 133f
-        if (sender.isNotBlank()) c().drawText(fit(sender, small, width), left, pdf.y, small)
-        pdf.y = 155f
-        for (l in listOf(inv.customer.name, inv.customer.street, inv.customer.city).filter { it.isNotBlank() }) {
-            c().drawText(l, left, pdf.y, body); pdf.y += lh
-        }
+        c().drawText("Bestandsaufstellung", m, 70f, paint(16f, bold = true))
+        c().drawText(fit("${inv.customer.name} · Stichtag ${Dates.display(inv.stichtag)}", paint(10.5f), right - m), m, 90f, paint(10.5f))
 
-        // Datum
-        c().drawText(Dates.long(inv.letterDate), right, 255f, paint(10.5f, align = Paint.Align.RIGHT))
-
-        // Betreff
-        pdf.y = 295f
-        for (l in wrap("Inventur ${inv.customer.name} – Lagerbestand zum Stichtag ${Dates.long(inv.stichtag)}", bold, width)) {
-            c().drawText(l, left, pdf.y, bold); pdf.y += lh
-        }
-        pdf.y += lh
-        c().drawText("Sehr geehrte Damen und Herren,", left, pdf.y, body); pdf.y += lh * 2
-
-        val sentence = buildString {
-            append("hiermit bestätigen wir Ihnen den nachfolgenden Lagerbestand Ihrer bei uns befindlichen Artikel.")
-            append("\n\n")
-            append("Die Inventur fand am ${Dates.long(inv.stichtag)}")
-            if (inv.timeFrom.isNotBlank() && inv.timeTo.isNotBlank()) append(" zwischen ${inv.timeFrom} und ${inv.timeTo} Uhr")
-            append(" statt.")
-            if (inv.counter.isNotBlank()) append(" Zähler war ${inv.counter}")
-            if (inv.writer.isNotBlank()) append(if (inv.counter.isNotBlank()) ", Schriftführer ${inv.writer}" else " Schriftführer war ${inv.writer}")
-            if (inv.counter.isNotBlank() || inv.writer.isNotBlank()) append(".")
-        }
-        for (l in wrap(sentence, body, width)) { c().drawText(l, left, pdf.y, body); pdf.y += lh }
-        pdf.y += lh
-        c().drawText("Lagerbestand zum ${Dates.display(inv.stichtag)}:", left, pdf.y, bold); pdf.y += lh * 1.6f
-
-        // Tabelle
-        val colQty = right
-        val numBold = paint(10.5f, bold = true, align = Paint.Align.RIGHT)
-        val num = paint(10.5f, align = Paint.Align.RIGHT)
-        val line = Paint().apply { color = Color.GRAY; strokeWidth = 0.5f }
+        val skuW = 130f
+        val qtyW = 70f
+        val nameX = m + skuW
+        val nameW = right - qtyW - nameX
+        val bold = paint(9.5f, bold = true)
+        val boldR = paint(9.5f, bold = true, align = Paint.Align.RIGHT)
+        val body = paint(9.5f)
+        val num = paint(9.5f, align = Paint.Align.RIGHT)
         val thick = Paint().apply { color = Color.BLACK; strokeWidth = 1.2f }
+        val grid = Paint().apply { color = Color.rgb(190, 190, 190); strokeWidth = 0.4f }
+        val rowH = 17f
         fun header() {
-            c().drawText("Artikel", left, pdf.y, bold)
-            c().drawText("Menge", colQty, pdf.y, numBold)
-            c().drawLine(left, pdf.y + 5f, right, pdf.y + 5f, thick)
-            pdf.y += lh + 3f
+            c().drawText("Artikelnummer", m, pdf.y, bold)
+            c().drawText("Artikelbezeichnung", nameX, pdf.y, bold)
+            c().drawText("Bestand", right, pdf.y, boldR)
+            c().drawLine(m, pdf.y + 5f, right, pdf.y + 5f, thick)
+            pdf.y += rowH + 2f
         }
+        pdf.y = 125f
         header()
-        for (r in inv.letterRows()) {
-            if (pdf.y > bottom - 20f) { pdf.newPage(); pdf.y = 90f; header() }
-            c().drawText(fit(r.name, body, width - 90f), left, pdf.y, body)
-            c().drawText(fmt(r.qty), colQty, pdf.y, num)
-            c().drawLine(left, pdf.y + 5f, right, pdf.y + 5f, line)
-            pdf.y += lh + 2f
+        for (r in inv.stockRows()) {
+            if (pdf.y > bottom) { pdf.newPage(); pdf.y = 60f; header() }
+            c().drawText(fit(r.sku, body, skuW - 8f), m, pdf.y, body)
+            c().drawText(fit(r.name, body, nameW - 8f), nameX, pdf.y, body)
+            c().drawText(fmt(r.qty), right, pdf.y, num)
+            c().drawLine(m, pdf.y + 5f, right, pdf.y + 5f, grid)
+            pdf.y += rowH
         }
-
-        // Schluss mit Unterschrift
-        if (pdf.y + 135f > bottom) { pdf.newPage(); pdf.y = 90f }
-        pdf.y += lh
-        c().drawText("Anlage: Zählliste", left, pdf.y, body); pdf.y += lh * 2
-        c().drawText("Mit freundlichen Grüßen", left, pdf.y, body); pdf.y += lh * 3.5f
-        c().drawLine(left, pdf.y, left + 190f, pdf.y, Paint().apply { color = Color.BLACK; strokeWidth = 0.7f })
-        pdf.y += lh
-        if (ceo.isNotBlank()) { c().drawText(ceo, left, pdf.y, body); pdf.y += lh }
-        c().drawText("Geschäftsführer", left, pdf.y, body)
-
         pdf.write(out)
     }
 

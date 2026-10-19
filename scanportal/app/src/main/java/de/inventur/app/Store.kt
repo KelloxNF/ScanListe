@@ -40,7 +40,7 @@ object InventoryStore {
     private val customerCache = HashMap<String, CustomerEntry>()
 
     /**
-     * Bekannte Kunden aus früheren Inventuren (neueste Adresse gewinnt). Wird bei jedem Kunden-Feld
+     * Bekannte Kunden aus früheren Inventuren (je Name einmal). Wird bei jedem Kunden-Feld
      * (Neue Inventur, Packliste) gebraucht – dank Zwischenspeicher wird nur Geändertes neu gelesen.
      */
     fun customers(ctx: Context): List<Customer> = synchronized(customerCache) {
@@ -51,7 +51,7 @@ object InventoryStore {
                 ?: runCatching {
                     val o = JSONObject(f.readText())
                     val c = o.getJSONObject("customer")
-                    CustomerEntry(m, l, Customer(c.optString("name"), c.optString("street"), c.optString("city")), o.optLong("updated"))
+                    CustomerEntry(m, l, Customer(c.optString("name")), o.optLong("updated"))
                 }.getOrNull()?.also { customerCache[f.name] = it }
         }
         customerCache.keys.retainAll(files.map { it.name }.toSet())
@@ -66,13 +66,8 @@ object InventoryStore {
 
     fun toJson(inv: Inventory): JSONObject = JSONObject().apply {
         put("id", inv.id)
-        put("customer", JSONObject().apply {
-            put("name", inv.customer.name)
-            put("street", inv.customer.street)
-            put("city", inv.customer.city)
-        })
+        put("customer", JSONObject().apply { put("name", inv.customer.name) })
         put("stichtag", inv.stichtag)
-        put("letterDate", inv.letterDate)
         put("counter", inv.counter)
         put("writer", inv.writer)
         put("place", inv.place)
@@ -112,9 +107,8 @@ object InventoryStore {
         notesJson.keys().forEach { k -> notes[k] = notesJson.optString(k) }
         return Inventory(
             id = o.getString("id"),
-            customer = Customer(c.optString("name"), c.optString("street"), c.optString("city")),
+            customer = Customer(c.optString("name")),
             stichtag = o.optString("stichtag"),
-            letterDate = o.optString("letterDate", o.optString("stichtag")),
             counter = o.optString("counter"),
             writer = o.optString("writer"),
             place = o.optString("place"),
@@ -257,13 +251,11 @@ object NameStore {
     }
 }
 
-/** Feste Angaben für Anschreiben und Zählung. */
+/** Feste Angaben: Absenderzeile (Packliste, Tagesbericht) und Zählbereiche. */
 object Settings {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     fun sender(ctx: Context): String = prefs(ctx).getString("sender", "") ?: ""
-    fun footer(ctx: Context): String = prefs(ctx).getString("footer", "") ?: ""
-    fun ceo(ctx: Context): String = prefs(ctx).getString("ceo", "") ?: ""
     const val DEFAULT_ZONES = "Versand,Lager,Außenlager"
 
     fun zones(ctx: Context): List<String> =
@@ -291,11 +283,11 @@ object Settings {
         p.edit().putBoolean("zones_migrated_v2", true).apply()
     }
 
-    fun save(ctx: Context, sender: String, footer: String, ceo: String, zones: String) {
+    fun save(ctx: Context, sender: String, zones: String) {
         prefs(ctx).edit()
             .putString("sender", sender.trim())
-            .putString("footer", footer.trim())
-            .putString("ceo", ceo.trim())
+            .remove("footer")   // früher fürs Anschreiben
+            .remove("ceo")
             .putString("zones", zones)
             .apply()
     }

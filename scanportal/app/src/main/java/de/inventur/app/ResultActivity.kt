@@ -23,7 +23,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Ergebnis der Inventur: Differenzen, Abschluss und Dokumente (Anschreiben, Zählliste, CSV). */
+/** Ergebnis der Inventur: Differenzen, Abschluss und Dokumente (Bestandsaufstellung, Zählliste, CSV). */
 class ResultActivity : AppCompatActivity() {
 
     private lateinit var inv: Inventory
@@ -32,7 +32,7 @@ class ResultActivity : AppCompatActivity() {
     private lateinit var closeButton: Button
     private lateinit var recycler: RecyclerView
     /**
-     * Welches Dokument gerade über „Auf dem Gerät speichern“ angelegt wird ("letter", "sheet", "csv").
+     * Welches Dokument gerade über „Auf dem Gerät speichern“ angelegt wird ("stock", "sheet", "csv").
      * Wird gesichert, falls Android die App öffnet, während die Dateiauswahl offen ist –
      * sonst entstünde eine leere Datei.
      */
@@ -57,13 +57,13 @@ class ResultActivity : AppCompatActivity() {
         root.addView(summaryText)
 
         val docs = hbox().apply { setPadding(dp(6), 0, dp(6), 0) }
-        docs.addView(button("Anschreiben\n(PDF)") { letter() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        docs.addView(button("Bestands-\naufstellung") { stockList() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         docs.addView(button("Zählliste\n(PDF)") { sheet() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         docs.addView(button("Ergebnis\n(CSV)") { csv() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(docs)
         val zeroCount = inv.articles.count { inv.isZeroOnly(it) }
         val zero = CheckBox(this).apply {
-            text = "Artikel mit Bestand 0 in Anschreiben und Zählliste aufführen ($zeroCount)"
+            text = "Artikel mit Bestand 0 in Bestandsaufstellung und Zählliste aufführen ($zeroCount)"
             textSize = 15f
             isChecked = inv.includeZero
             setOnCheckedChangeListener { box, on ->
@@ -148,21 +148,21 @@ class ResultActivity : AppCompatActivity() {
 
     // ---------------------------------------------------------------- Dokumente
 
-    /** Schreibt das Dokument der Art [kind] ("letter", "sheet", "csv"). */
+    /** Schreibt das Dokument der Art [kind] ("stock", "sheet", "csv"). */
     private fun writer(kind: String): (OutputStream) -> Unit = when (kind) {
-        "letter" -> { out -> Documents.letter(inv, Settings.sender(this), Settings.footer(this), Settings.ceo(this), out) }
+        "stock" -> { out -> Documents.stockList(inv, out) }
         "sheet" -> { out -> Documents.countSheet(inv, zones, out) }
         else -> { out -> CsvExport.write(out, CsvExport.result(inv, zones)) }
     }
 
-    private fun letter() {
+    private fun stockList() {
         val s = inv.summary()
         val go = {
-            deliver("letter", "${Documents.fileBase(inv)}_Anschreiben.pdf", "application/pdf", "Inventur ${inv.customer.name} – Anschreiben")
+            deliver("stock", "${Documents.fileBase(inv)}_Bestandsaufstellung.pdf", "application/pdf", "Inventur ${inv.customer.name} – Bestandsaufstellung")
         }
         val hints = buildList {
-            if (s.notCounted > 0) add("${s.notCounted} Artikel sind noch nicht gezählt und erscheinen im Anschreiben mit 0.")
-            if (Settings.ceo(this@ResultActivity).isBlank()) add("Name der Geschäftsführung fehlt (Einstellungen).")
+            if (!inv.closed) add("Die Inventur ist noch nicht abgeschlossen.")
+            if (s.notCounted > 0) add("${s.notCounted} Artikel sind noch nicht gezählt und erscheinen mit Bestand 0.")
         }
         if (hints.isEmpty()) go() else AlertDialog.Builder(this)
             .setTitle("Hinweis")

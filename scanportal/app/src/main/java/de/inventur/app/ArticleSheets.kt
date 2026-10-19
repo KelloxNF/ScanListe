@@ -188,7 +188,7 @@ class ArticleSheets(private val host: CountActivity) {
                 "Artikel löschen?",
                 "${a.name} (${a.sku}) wird aus dieser Inventur entfernt" +
                     (if (c != null) " – mit allen gezählten Mengen ($c Stk.)" else "") +
-                    ". Er erscheint dann weder in der Zählliste noch im Anschreiben. Bei einem erneuten Import des Systembestands ist er wieder da.",
+                    ". Er erscheint dann weder in der Zählliste noch in der Bestandsaufstellung. Bei einem erneuten Import des Systembestands ist er wieder da.",
                 null, "Löschen",
             ) {
                 if (session.delete(a.sku)) {
