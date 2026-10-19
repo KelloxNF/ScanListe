@@ -2,7 +2,7 @@
 
 Beim Öffnen zeigt die App zwei Kacheln:
 - **Scannen** – Listen mit dem Scanner füllen (ohne Duplikate), als CSV exportieren; mit **Multidata-QR-Code** für QR-Codes mit mehreren Werten (z. B. Genexis: Seriennummer/PON-SN-Paare).
-- **Inventur** – Jahresinventur je Kunde: Systembestand importieren, zählen, Anschreiben und Zählliste als PDF, Ergebnis als CSV.
+- **Inventur** – Jahresinventur je Kunde: Systembestand importieren, zählen, Bestandsaufstellung und Zählliste als PDF, Ergebnis als CSV.
 
 Die App läuft komplett offline (keine Internet-Berechtigung, keine Cloud-Sicherung). Die ausführliche
 Bedienungsanleitung für Anwender liegt als separates Dokument „Scan-Portal – Dokumentation“ vor.
@@ -43,7 +43,7 @@ Jede Version ist mit demselben Schlüssel (`app/scanportal.keystore`) signiert. 
    über ⋮. Kachel antippen → Artikel-Bildschirm: Bereich wählen, scannen (nur bei geöffnetem Artikel),
    Menge eingeben, feste Menge je Scan, Werkzeuge (Bestand stimmt, Mengen korrigieren, geschätzt,
    Bemerkung, umbenennen, löschen). Unbekannte Barcodes werden je Kunde zugeordnet.
-3. **Ergebnis & Dokumente**: Anschreiben (PDF, ohne Technik-Bestand), Zählliste (PDF, A4 hoch), Ergebnis (CSV);
+3. **Ergebnis & Dokumente**: Bestandsaufstellung (PDF: Artikelnummer, Bezeichnung, Bestand), Zählliste (PDF, A4 hoch), Ergebnis (CSV);
    optional auch Artikel mit Bestand 0. Teilen oder auf dem Gerät speichern, dann abschließen.
 
 ## Sperrmodus
