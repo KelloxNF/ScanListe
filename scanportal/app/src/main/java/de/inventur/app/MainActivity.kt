@@ -35,13 +35,20 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var recycler: RecyclerView
     private lateinit var empty: TextView
-    private var items: List<Inventory> = emptyList()
+    private var items: List<InventoryInfo> = emptyList()
 
     private val saveCsv = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
-        if (uri != null) runCatching {
-            contentResolver.openOutputStream(uri, "wt")?.use { CsvExport.write(it, CsvExport.overview(InventoryStore.all(this))) }
-            toast("Gesamtübersicht gespeichert")
-        }.onFailure { toast("Speichern fehlgeschlagen: ${it.message}") }
+        if (uri != null) background({
+            contentResolver.openOutputStream(uri, "wt")?.use { CsvExport.write(it, CsvExport.overview(InventoryStore.infos(this))) }
+        }) { r -> r.onSuccess { toast("Gesamtübersicht gespeichert") }.onFailure { toast("Speichern fehlgeschlagen: ${it.message}") } }
+    }
+
+    /** Arbeit im Hintergrund (liest ggf. viele Inventuren), Ergebnis auf dem Haupt-Thread. */
+    private fun <T> background(work: () -> T, done: (Result<T>) -> Unit) {
+        Thread {
+            val r = runCatching(work)
+            runOnUiThread { if (!isFinishing && !isDestroyed) done(r) }
+        }.start()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -76,9 +83,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun reload() {
         val gen = ++loadGen
-        // Alle Inventuren im Hintergrund laden – bleibt flüssig, auch wenn es über die Jahre viele werden
+        // Kurzinfos im Hintergrund laden; nur geänderte Inventuren werden neu gelesen
         Thread {
-            val loaded = InventoryStore.all(this)
+            val loaded = InventoryStore.infos(this)
             runOnUiThread {
                 if (isFinishing || isDestroyed || gen != loadGen) return@runOnUiThread
                 items = loaded
@@ -97,11 +104,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
-            1 -> runCatching {
-                Share.send(this, "Inventur_Gesamtuebersicht.csv", "text/csv", "Inventur – Gesamtübersicht") {
-                    CsvExport.write(it, CsvExport.overview(InventoryStore.all(this)))
-                }
-            }.onFailure { toast("Teilen fehlgeschlagen: ${it.message}") }
+            1 -> background({
+                Share.prepare(this, "Inventur_Gesamtuebersicht.csv") { CsvExport.write(it, CsvExport.overview(InventoryStore.infos(this))) }
+            }) { r ->
+                r.onSuccess { Share.open(this, it, "text/csv", "Inventur – Gesamtübersicht") }
+                    .onFailure { toast("Teilen fehlgeschlagen: ${it.message}") }
+            }
             2 -> saveCsv.launch("Inventur_Gesamtuebersicht.csv")
             3 -> de.scanportal.app.Kiosk.requirePin(this, "Einstellungen") { startActivity(Intent(this, SettingsActivity::class.java)) }
             else -> return super.onOptionsItemSelected(item)
@@ -109,11 +117,11 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
-    private fun open(inv: Inventory) {
+    private fun open(inv: InventoryInfo) {
         startActivity(Intent(this, CountActivity::class.java).putExtra(CountActivity.EXTRA_ID, inv.id))
     }
 
-    private fun longPress(inv: Inventory) {
+    private fun longPress(inv: InventoryInfo) {
         AlertDialog.Builder(this)
             .setTitle(inv.title())
             .setItems(arrayOf("Zählen", "Ergebnis & Dokumente", "Kopfdaten bearbeiten", "Löschen")) { _, which ->
@@ -161,8 +169,8 @@ class MainActivity : AppCompatActivity() {
 
         override fun onBindViewHolder(h: VH, position: Int) {
             val inv = items[position]
-            val s = inv.summary()
-            h.title.text = inv.customer.name.ifBlank { "(ohne Kunde)" }
+            val s = inv.summary
+            h.title.text = inv.customer.ifBlank { "(ohne Kunde)" }
             h.sub.text = "Stichtag ${Dates.display(inv.stichtag)} · ${s.articles - s.notCounted}/${s.articles} gezählt" +
                 if (s.diff > 0) " · ${s.diff} Differenz" + (if (s.diff > 1) "en" else "") else ""
             val (label, color) = when {

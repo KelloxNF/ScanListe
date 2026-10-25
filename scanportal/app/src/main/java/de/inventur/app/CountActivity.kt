@@ -44,6 +44,9 @@ class CountActivity : AppCompatActivity() {
     private lateinit var tones: Tones
     private var receiverRegistered = false
 
+    /** Gespeicherter Stand, den dieser Bildschirm kennt – neu laden nur, wenn sich die Datei geändert hat. */
+    private var seenStamp = ""
+
     private val scanReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val data = intent.getStringExtra(DataWedge.EXTRA_DATA) ?: return
@@ -57,7 +60,8 @@ class CountActivity : AppCompatActivity() {
         val inv = intent.getStringExtra(EXTRA_ID)?.let { InventoryStore.load(this, it) }
         if (inv == null) { finish(); return }
         val zones = (Settings.zones(this) + inv.countedZones()).distinct()
-        session = CountSession(inv, zones, save = { InventoryStore.save(this, it) })
+        seenStamp = InventoryStore.stamp(this, inv.id)
+        session = CountSession(inv, zones, save = { InventoryStore.save(this, it); seenStamp = InventoryStore.stamp(this, it.id) })
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         tones = Tones(this)
@@ -84,9 +88,14 @@ class CountActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Nach Rückkehr aus Kopfdaten/Ergebnis neu laden (nicht, solange ein Artikel offen ist)
-        if (cur == null) InventoryStore.load(this, session.inv.id)?.let {
-            session.reload(it); updateTitle(); overview.renderChips(); overview.render()
+        // Nach Rückkehr aus Kopfdaten/Ergebnis neu laden (nicht, solange ein Artikel offen ist) – aber nur,
+        // wenn sich die Datei geändert hat: sonst würde jedes Einschalten des Displays die ganze Inventur neu lesen
+        if (cur == null) {
+            val st = InventoryStore.stamp(this, session.inv.id)
+            if (st != seenStamp) InventoryStore.load(this, session.inv.id)?.let {
+                seenStamp = st
+                session.reload(it); updateTitle(); overview.renderChips(); overview.render()
+            }
         }
         ContextCompat.registerReceiver(this, scanReceiver, IntentFilter(DataWedge.SCAN_ACTION), ContextCompat.RECEIVER_EXPORTED)
         receiverRegistered = true

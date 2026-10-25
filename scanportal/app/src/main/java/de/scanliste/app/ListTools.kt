@@ -131,7 +131,7 @@ class ListTools(private val activity: ListActivity) {
         if (cols.isEmpty()) { activity.showFeedback("✗ Die Datei enthält keine Werte.", error = true); return }
         val labels = cols.map { (i, v) ->
             val head = rows.firstOrNull()?.getOrNull(i)?.trim().orEmpty().takeIf { h -> h.isNotEmpty() && h.none { it.isDigit() } }
-            "Spalte ${'A' + i}${head?.let { " „$it“" } ?: ""}: ${v.size} Werte, z. B. ${v.first()}"
+            "Spalte ${columnLetter(i)}${head?.let { " „$it“" } ?: ""}: ${v.size} Werte, z. B. ${v.first()}"
         }.toTypedArray()
         AlertDialog.Builder(activity)
             .setTitle("Welche Spalte enthält die Soll-Werte?")
@@ -395,6 +395,14 @@ class ListTools(private val activity: ListActivity) {
     }
 
     companion object {
+        /** Spaltenbuchstabe wie in Excel: 0 → A, 25 → Z, 26 → AA. */
+        fun columnLetter(index: Int): String {
+            var n = index + 1
+            val sb = StringBuilder()
+            while (n > 0) { val r = (n - 1) % 26; sb.append('A' + r); n = (n - 1) / 26 }
+            return sb.reverse().toString()
+        }
+
         internal const val PREF_CUSTOMER = "pack_customer"
 
         fun packFileName(title: String): String {

@@ -317,13 +317,13 @@ object CsvExport {
         return sb.toString()
     }
 
-    fun overview(list: List<Inventory>): String {
+    fun overview(list: List<InventoryInfo>): String {
         val sb = StringBuilder()
         sb.line(listOf("Kunde", "Stichtag", "Artikel", "Stimmt", "Differenzen", "Geschätzt", "Nicht gezählt", "Mehrbestand", "Fehlbestand", "Ergebnis", "Abgeschlossen"))
         for (inv in list) {
-            val s = inv.summary()
+            val s = inv.summary
             sb.line(listOf(
-                inv.customer.name, Dates.display(inv.stichtag), s.articles.toString(), s.ok.toString(), s.diff.toString(),
+                inv.customer, Dates.display(inv.stichtag), s.articles.toString(), s.ok.toString(), s.diff.toString(),
                 s.estimated.toString(), s.notCounted.toString(), s.plus.toString(), s.minus.toString(), s.overall,
                 if (inv.closed) "ja" else "nein",
             ))

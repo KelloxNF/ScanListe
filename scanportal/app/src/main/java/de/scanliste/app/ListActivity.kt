@@ -267,7 +267,7 @@ class ListActivity : AppCompatActivity() {
                 val added = (r.firstRow until r.firstRow + r.rows).flatMap { list.rows[it].cells }
                 val warn = otherWarning(added)
                 if (warn != null) {
-                    showFeedback("${r.rows} ${if (r.rows == 1) "Paar" else "Paare"} → $range · $warn${targetNote()}", error = false, warn = true)
+                    showFeedback("${r.rows} ${if (r.rows == 1) "Paar" else "Paare"} → $range$skip · $warn${targetNote()}", error = false, warn = true)
                     tones.error()
                 } else {
                     showFeedback("✓ ${r.rows} ${if (r.rows == 1) "Paar" else "Paare"} → $range$skip${targetNote()}", error = false)
@@ -309,12 +309,12 @@ class ListActivity : AppCompatActivity() {
         if (undoStack.size > 500) undoStack.removeFirst()
     }
 
-    /** Speichert die Liste. Bei einem Fehler (z. B. Speicher voll) Meldung statt Absturz. */
     /** Erfolgston – bei erreichter Zielmenge der auffällige Doppelton. */
     private fun signalOk() = if (list.targetReached()) tones.done() else tones.ok()
 
     private fun targetNote(): String = if (list.targetReached()) " · ZIEL ERREICHT (${list.target} von ${list.target})" else ""
 
+    /** Speichert die Liste. Bei einem Fehler (z. B. Speicher voll) Meldung statt Absturz. */
     internal fun persist(): Boolean = try {
         ListStore.save(this, list, withInfo = false)
         infoDirty = true

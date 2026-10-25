@@ -140,9 +140,16 @@ class ResultActivity : AppCompatActivity() {
     }
 
     private fun setClosed(c: Boolean) {
+        val prevClosed = inv.closed
+        val prevTo = inv.timeTo
         inv.closed = c
         if (c && inv.timeTo.isBlank()) inv.timeTo = SimpleDateFormat("HH:mm", Locale.GERMANY).format(Date())
-        runCatching { InventoryStore.save(this, inv) }.onFailure { toast("Nicht gespeichert: ${it.message}") }
+        runCatching { InventoryStore.save(this, inv) }.onFailure {
+            // Nicht gespeichert: Anzeige nicht „abgeschlossen“ zeigen, wenn die Datei es nicht ist
+            inv.closed = prevClosed
+            inv.timeTo = prevTo
+            toast("Nicht gespeichert – ist der Gerätespeicher voll?")
+        }
         render()
     }
 

@@ -96,6 +96,10 @@ class PaletteWorkflowTest {
             CustomerPicker.merge(listOf("Testkunde GmbH", " alpha ag ", ""), listOf("Alpha AG", "Beta KG", "testkunde gmbh")))
     }
 
+    @Test fun excelColumnLetters() {
+        assertEquals(listOf("A", "Z", "AA", "AZ", "BA", "ZZ", "AAA"), listOf(0, 25, 26, 51, 52, 701, 702).map { ListTools.columnLetter(it) })
+    }
+
     @Test fun combinedCsvKeepsDuplicateColumnNames() {
         val a = ScanList("a", "Doppelt", mutableListOf("SN", "SN"), withTimestamp = false).apply { add("1"); add("2") }
         val lines = ListReports.combinedCsv(listOf(a)).trim().split("\r\n")

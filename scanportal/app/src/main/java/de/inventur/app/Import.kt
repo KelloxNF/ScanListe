@@ -1,11 +1,12 @@
 package de.inventur.app
 
-import org.w3c.dom.Element
-import org.w3c.dom.Node
+import org.xml.sax.Attributes
+import org.xml.sax.helpers.DefaultHandler
 import java.io.ByteArrayInputStream
 import java.nio.charset.Charset
 import java.util.zip.ZipInputStream
-import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.parsers.SAXParser
+import javax.xml.parsers.SAXParserFactory
 import kotlin.math.roundToInt
 
 /** Ergebnis des Imports: die Artikel und ein Hinweistext für den Benutzer. */
@@ -92,11 +93,14 @@ object Importer {
 
     private fun norm(s: String) = s.trim().lowercase().replace(".", "").replace(" ", "").replace("_", "")
 
+    /** Tausenderpunkte wie „1.234“ oder „12.345,5“ – einmal anlegen statt bei jeder Zelle neu. */
+    private val thousands = Regex("^-?\\d{1,3}(\\.\\d{3})+(,\\d+)?$")
+
     /** "1.234" → 1234, "12,0" → 12, "49" → 49, "" → null. */
     fun number(raw: String?): Int? {
         var s = raw?.trim()?.replace(" ", "")?.replace(" ", "") ?: return null
         if (s.isEmpty()) return null
-        if (Regex("^-?\\d{1,3}(\\.\\d{3})+(,\\d+)?$").matches(s)) s = s.replace(".", "")
+        if (thousands.matches(s)) s = s.replace(".", "")
         s = s.replace(",", ".")
         return s.toDoubleOrNull()?.roundToInt()
     }
@@ -140,89 +144,124 @@ object CsvReader {
     }
 }
 
-/** Minimaler .xlsx-Leser (erstes Tabellenblatt, nur Werte) ohne externe Bibliothek. */
+/**
+ * Minimaler .xlsx-Leser (erstes Tabellenblatt, nur Werte) ohne externe Bibliothek.
+ *
+ * Liest per SAX (Ereignis für Ereignis) statt als DOM-Baum: Ein DOM einer großen Tabelle braucht ein
+ * Vielfaches der Dateigröße an Speicher und konnte bei großen WMS-Exporten den Speicher sprengen.
+ * Außerdem wird nur das benötigte Tabellenblatt entpackt, nicht alle.
+ */
 object Xlsx {
+    private const val WORKBOOK = "xl/workbook.xml"
+    private const val RELS = "xl/_rels/workbook.xml.rels"
+    private const val SHARED = "xl/sharedStrings.xml"
+    private const val SHEETS = "xl/worksheets/sheet"
 
-    fun firstSheet(bytes: ByteArray): List<List<String>> {
-        val files = HashMap<String, ByteArray>()
+    /** Ruft [use] für jeden Eintrag der Zip-Datei auf; [use] liest den Inhalt nur bei Bedarf. */
+    private fun entries(bytes: ByteArray, use: (name: String, read: () -> ByteArray) -> Unit) {
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
             while (true) {
                 val e = zip.nextEntry ?: break
-                val n = e.name.trimStart('/')
-                if (n == "xl/workbook.xml" || n == "xl/_rels/workbook.xml.rels" || n == "xl/sharedStrings.xml" ||
-                    n.startsWith("xl/worksheets/sheet")
-                ) files[n] = zip.readBytes()
+                if (!e.isDirectory) use(e.name.trimStart('/')) { zip.readBytes() }
             }
         }
-        val shared = files["xl/sharedStrings.xml"]?.let { sharedStrings(it) } ?: emptyList()
-        val sheetPath = firstSheetPath(files)?.takeIf { it in files }
-            ?: files.keys.filter { it.startsWith("xl/worksheets/sheet") }.minOrNull()
+    }
+
+    fun firstSheet(bytes: ByteArray): List<List<String>> {
+        // 1. Durchgang: Verzeichnisdaten und gemeinsame Texte, Namen der Blätter
+        val meta = HashMap<String, ByteArray>()
+        val sheets = ArrayList<String>()
+        entries(bytes) { n, read ->
+            when {
+                n == WORKBOOK || n == RELS || n == SHARED -> meta[n] = read()
+                n.startsWith(SHEETS) && n.endsWith(".xml") -> sheets += n
+            }
+        }
+        val path = firstSheetPath(meta)?.takeIf { it in sheets }
+            ?: sheets.minOrNull()
             ?: throw IllegalArgumentException("Kein Tabellenblatt in der Excel-Datei gefunden.")
-        return readSheet(files.getValue(sheetPath), shared)
+        val shared = meta[SHARED]?.let { sharedStrings(it) } ?: emptyList()
+        // 2. Durchgang: nur das erste Blatt entpacken und lesen
+        var rows: List<List<String>>? = null
+        entries(bytes) { n, read -> if (n == path && rows == null) rows = readSheet(read(), shared) }
+        return rows ?: emptyList()
     }
 
-    private fun dom(b: ByteArray): Element {
-        val f = DocumentBuilderFactory.newInstance()
-        f.isNamespaceAware = false
+    private fun parse(b: ByteArray, handler: DefaultHandler) {
+        newParser().parse(ByteArrayInputStream(b), handler)
+    }
+
+    /**
+     * SAX-Leser ohne DTD und ohne externe Entitäten – eine Excel-Datei braucht das nie (Schutz vor XXE).
+     * Kennt ein Leser (z. B. der von Android) eine dieser Einstellungen nicht, wird ohne sie gelesen.
+     */
+    private fun newParser(): SAXParser {
+        fun plain() = SAXParserFactory.newInstance().apply { isNamespaceAware = false }
+        val f = plain()
         runCatching { f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
-        return f.newDocumentBuilder().parse(ByteArrayInputStream(b)).documentElement
+        runCatching { f.setFeature("http://xml.org/sax/features/external-general-entities", false) }
+        runCatching { f.setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+        return runCatching { f.newSAXParser() }.getOrElse { plain().newSAXParser() }
     }
 
-    private fun Node.local(): String = nodeName.substringAfter(':')
+    /** Elementname ohne Namensraum-Präfix („x:row“ → „row“). */
+    private fun local(qName: String?, localName: String?): String =
+        (localName?.takeIf { it.isNotEmpty() } ?: qName ?: "").substringAfter(':')
 
-    private fun Node.children(name: String): List<Element> {
-        val out = ArrayList<Element>()
-        val nl = childNodes
-        for (i in 0 until nl.length) {
-            val n = nl.item(i)
-            if (n is Element && n.local() == name) out.add(n)
-        }
-        return out
-    }
-
-    private fun Element.descendants(name: String): List<Element> {
-        val out = ArrayList<Element>()
-        fun walk(n: Node) {
-            val nl = n.childNodes
-            for (i in 0 until nl.length) {
-                val c = nl.item(i)
-                if (c is Element) {
-                    if (c.local() == name) out.add(c)
-                    walk(c)
-                }
-            }
-        }
-        walk(this)
-        return out
-    }
-
-    private fun Element.attr(name: String): String? {
-        val a = attributes
+    /** Attribut ohne Namensraum-Präfix („r:id“ → „id“); xmlns-Angaben zählen nicht. */
+    private fun attr(a: Attributes, name: String): String? {
         for (i in 0 until a.length) {
-            val n = a.item(i)
-            if (n.local() == name && !n.nodeName.startsWith("xmlns")) return n.nodeValue
+            val q = a.getQName(i) ?: continue
+            if (!q.startsWith("xmlns") && q.substringAfter(':') == name) return a.getValue(i)
         }
         return null
     }
 
-    private fun firstSheetPath(files: Map<String, ByteArray>): String? {
-        val wb = files["xl/workbook.xml"] ?: return null
-        val rels = files["xl/_rels/workbook.xml.rels"] ?: return null
-        val sheet = dom(wb).descendants("sheet").firstOrNull() ?: return null
-        val rid = sheet.attr("id") ?: return null
-        val rel = dom(rels).descendants("Relationship").firstOrNull { it.getAttribute("Id") == rid } ?: return null
-        val t = rel.getAttribute("Target")
+    private fun firstSheetPath(meta: Map<String, ByteArray>): String? {
+        val wb = meta[WORKBOOK] ?: return null
+        val relsXml = meta[RELS] ?: return null
+        var rid: String? = null
+        parse(wb, object : DefaultHandler() {
+            override fun startElement(uri: String?, localName: String?, qName: String?, a: Attributes) {
+                if (rid == null && local(qName, localName) == "sheet") rid = attr(a, "id")
+            }
+        })
+        val id = rid ?: return null
+        var target: String? = null
+        parse(relsXml, object : DefaultHandler() {
+            override fun startElement(uri: String?, localName: String?, qName: String?, a: Attributes) {
+                if (target == null && local(qName, localName) == "Relationship" && attr(a, "Id") == id) target = attr(a, "Target")
+            }
+        })
+        val t = target ?: return null
         return if (t.startsWith("/")) t.trimStart('/') else "xl/" + t.removePrefix("./")
     }
 
-    private fun sharedStrings(b: ByteArray): List<String> =
-        dom(b).children("si").map { si ->
-            // Text aus <t> direkt oder aus Formatierungs-Läufen <r><t>, ohne Lautschrift <rPh>
-            val sb = StringBuilder()
-            si.children("t").forEach { sb.append(it.textContent) }
-            si.children("r").forEach { r -> r.children("t").forEach { sb.append(it.textContent) } }
-            sb.toString()
-        }
+    /** Gemeinsame Texte: <si> mit <t> direkt oder in Formatierungs-Läufen <r><t>, ohne Lautschrift <rPh>. */
+    internal fun sharedStrings(b: ByteArray): List<String> {
+        val out = ArrayList<String>()
+        val sb = StringBuilder()
+        val stack = ArrayList<String>()
+        var take = false
+        parse(b, object : DefaultHandler() {
+            override fun startElement(uri: String?, localName: String?, qName: String?, a: Attributes) {
+                val n = local(qName, localName)
+                if (n == "si") sb.setLength(0)
+                val parent = stack.lastOrNull()
+                take = n == "t" && (parent == "si" || parent == "r") && "rPh" !in stack
+                stack += n
+            }
+            override fun characters(ch: CharArray, start: Int, length: Int) {
+                if (take) sb.append(ch, start, length)
+            }
+            override fun endElement(uri: String?, localName: String?, qName: String?) {
+                if (stack.isNotEmpty()) stack.removeAt(stack.size - 1)
+                take = false
+                if (local(qName, localName) == "si") out += sb.toString()
+            }
+        })
+        return out
+    }
 
     private fun colIndex(ref: String): Int {
         var n = 0
@@ -232,34 +271,70 @@ object Xlsx {
         return n - 1
     }
 
-    private fun readSheet(b: ByteArray, shared: List<String>): List<List<String>> {
+    /** Zellwert je nach Typ als Text (Kommazahlen mit deutschem Komma). */
+    private fun cellText(type: String, raw: String, inline: String, shared: List<String>): String = when (type) {
+        "s" -> raw.trim().toIntOrNull()?.let { shared.getOrNull(it) } ?: ""
+        "inlineStr" -> inline
+        "str" -> raw
+        "b" -> if (raw == "1") "WAHR" else "FALSCH"
+        "e" -> ""
+        else -> raw.toDoubleOrNull()?.let { d ->
+            // Ganze Zahlen ohne „.0“; Kommazahlen mit deutschem Komma, damit z. B. 1.234 (eins Komma …)
+            // später nicht als Tausenderpunkt (1234) gelesen wird
+            if (d == Math.floor(d) && !d.isInfinite() && Math.abs(d) < 1e15) d.toLong().toString()
+            else if (!raw.contains('E') && !raw.contains('e')) raw.replace('.', ',') else raw
+        } ?: raw
+    }
+
+    internal fun readSheet(b: ByteArray, shared: List<String>): List<List<String>> {
         val rows = ArrayList<List<String>>()
-        for (row in dom(b).descendants("row")) {
-            val cells = HashMap<Int, String>()
-            var next = 0
-            for (c in row.children("c")) {
-                val col = c.attr("r")?.let { colIndex(it) } ?: next
-                next = col + 1
-                val type = c.attr("t") ?: ""
-                val raw = c.children("v").firstOrNull()?.textContent ?: ""
-                val text = when (type) {
-                    "s" -> raw.trim().toIntOrNull()?.let { shared.getOrNull(it) } ?: ""
-                    "inlineStr" -> c.descendants("t").joinToString("") { it.textContent }
-                    "str" -> raw
-                    "b" -> if (raw == "1") "WAHR" else "FALSCH"
-                    "e" -> ""
-                    else -> raw.toDoubleOrNull()?.let { d ->
-                        // Ganze Zahlen ohne „.0“; Kommazahlen mit deutschem Komma, damit z. B. 1.234 (eins Komma …)
-                        // später nicht als Tausenderpunkt (1234) gelesen wird
-                        if (d == Math.floor(d) && !d.isInfinite() && Math.abs(d) < 1e15) d.toLong().toString()
-                        else if (!raw.contains('E') && !raw.contains('e')) raw.replace('.', ',') else raw
-                    } ?: raw
+        var cells = HashMap<Int, String>()
+        var next = 0
+        var col = 0
+        var type = ""
+        val v = StringBuilder()       // <v>…</v>
+        val inline = StringBuilder()  // <is><t>…</t></is> bzw. <is><r><t>…</t></r></is>
+        var inC = false
+        var inV = false
+        var inIs = false
+        var inT = false
+        parse(b, object : DefaultHandler() {
+            override fun startElement(uri: String?, localName: String?, qName: String?, a: Attributes) {
+                when (local(qName, localName)) {
+                    "row" -> { cells = HashMap(); next = 0 }
+                    "c" -> {
+                        inC = true
+                        col = attr(a, "r")?.let { colIndex(it) }?.takeIf { it >= 0 } ?: next
+                        next = col + 1
+                        type = attr(a, "t") ?: ""
+                        v.setLength(0); inline.setLength(0)
+                    }
+                    "v" -> if (inC) inV = true
+                    "is" -> if (inC) inIs = true
+                    "t" -> if (inIs) inT = true
+                    "rPh" -> inT = false
                 }
-                cells[col] = text
             }
-            val max = cells.keys.maxOrNull() ?: -1
-            rows.add(List(max + 1) { cells[it] ?: "" })
-        }
+            override fun characters(ch: CharArray, start: Int, length: Int) {
+                if (inV) v.append(ch, start, length) else if (inT) inline.append(ch, start, length)
+            }
+            override fun endElement(uri: String?, localName: String?, qName: String?) {
+                when (local(qName, localName)) {
+                    "v" -> inV = false
+                    "t" -> inT = false
+                    "is" -> inIs = false
+                    "c" -> {
+                        if (inC) cells[col] = cellText(type, v.toString(), inline.toString(), shared)
+                        inC = false
+                    }
+                    "row" -> {
+                        val c = cells
+                        val max = c.keys.maxOrNull() ?: -1
+                        rows.add(List(max + 1) { c[it] ?: "" })
+                    }
+                }
+            }
+        })
         return rows
     }
 }

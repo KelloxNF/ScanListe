@@ -6,6 +6,11 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
+/** Kurzinfo einer Inventur für Übersicht und Gesamtübersicht – ohne die ganze Inventur im Speicher. */
+data class InventoryInfo(val id: String, val customer: String, val stichtag: String, val closed: Boolean, val summary: Summary) {
+    fun title(): String = "$customer – ${Dates.display(stichtag)}"
+}
+
 /** Speichert jede Inventur als JSON-Datei im privaten App-Speicher (inventuren/<id>.json). */
 object InventoryStore {
 
@@ -14,8 +19,11 @@ object InventoryStore {
 
     fun newId(): String = UUID.randomUUID().toString()
 
+    private fun jsonFiles(ctx: Context): Array<File> = dir(ctx).listFiles { f -> f.isFile && f.extension == "json" } ?: emptyArray()
+
+    /** Alle Inventuren vollständig geladen (z. B. für den Tagesbericht). Für die Übersicht reicht [infos]. */
     fun all(ctx: Context): List<Inventory> =
-        (dir(ctx).listFiles { f -> f.isFile && f.extension == "json" } ?: emptyArray())
+        jsonFiles(ctx)
             .mapNotNull { f -> runCatching { fromJson(JSONObject(f.readText())) }.getOrNull() }
             .sortedWith(compareByDescending<Inventory> { it.stichtag }.thenBy { it.customer.name.lowercase() })
 
@@ -25,42 +33,66 @@ object InventoryStore {
         return runCatching { fromJson(JSONObject(f.readText())) }.getOrNull()
     }
 
+    /** Wird bei jedem Speichern/Löschen in dieser App erhöht – Teil von [stamp]. */
+    private val versions = HashMap<String, Int>()
+
+    private fun bump(id: String) = synchronized(versions) { versions[id] = (versions[id] ?: 0) + 1 }
+
+    /**
+     * Kennzeichen des gespeicherten Stands: ändert sich bei jedem Speichern (auch durch andere Bildschirme)
+     * und wenn die Datei von außen ersetzt wurde (Datensicherung eingespielt). So muss ein Bildschirm die
+     * Inventur nur neu laden, wenn sich wirklich etwas geändert hat.
+     */
+    fun stamp(ctx: Context, id: String): String {
+        val f = file(ctx, id)
+        return "${synchronized(versions) { versions[id] ?: 0 }}:${f.lastModified()}:${f.length()}"
+    }
+
     /** Wirft eine Exception, wenn nicht gespeichert werden konnte (z. B. Speicher voll). */
     fun save(ctx: Context, inv: Inventory) {
         inv.updated = System.currentTimeMillis()
         writeAtomic(file(ctx, inv.id), toJson(inv).toString())
+        bump(inv.id)
     }
 
     fun delete(ctx: Context, id: String) {
         file(ctx, id).delete()
+        bump(id)
     }
-
-    /** Kunde und Änderungszeit je Inventur-Datei; unveränderte Dateien werden nicht erneut eingelesen. */
-    private class CustomerEntry(val modified: Long, val length: Long, val customer: Customer, val updated: Long)
-    private val customerCache = HashMap<String, CustomerEntry>()
 
     /**
-     * Bekannte Kunden aus früheren Inventuren (je Name einmal). Wird bei jedem Kunden-Feld
-     * (Neue Inventur, Packliste) gebraucht – dank Zwischenspeicher wird nur Geändertes neu gelesen.
+     * Je Inventur-Datei die Kurzinfo für die Übersicht und den Kunden – unveränderte Dateien werden nicht
+     * erneut eingelesen. Früher wurden bei jeder Rückkehr zur Übersicht alle Inventuren komplett geladen.
      */
-    fun customers(ctx: Context): List<Customer> = synchronized(customerCache) {
-        val files = dir(ctx).listFiles { f -> f.isFile && f.extension == "json" } ?: emptyArray()
-        val entries = files.mapNotNull { f ->
-            val m = f.lastModified(); val l = f.length()
-            customerCache[f.name]?.takeIf { it.modified == m && it.length == l }
-                ?: runCatching {
-                    val o = JSONObject(f.readText())
-                    val c = o.getJSONObject("customer")
-                    CustomerEntry(m, l, Customer(c.optString("name")), o.optLong("updated"))
-                }.getOrNull()?.also { customerCache[f.name] = it }
+    private class Entry(val stamp: String, val info: InventoryInfo, val updated: Long)
+    private val cache = HashMap<String, Entry>()
+
+    private fun entries(ctx: Context): List<Entry> = synchronized(cache) {
+        val files = jsonFiles(ctx)
+        val out = files.mapNotNull { f ->
+            val id = f.nameWithoutExtension
+            val st = stamp(ctx, id)
+            cache[id]?.takeIf { it.stamp == st }
+                ?: runCatching { fromJson(JSONObject(f.readText())) }.getOrNull()?.let { inv ->
+                    Entry(st, InventoryInfo(inv.id, inv.customer.name, inv.stichtag, inv.closed, inv.summary()), inv.updated)
+                        .also { cache[id] = it }
+                }
         }
-        customerCache.keys.retainAll(files.map { it.name }.toSet())
-        entries.sortedByDescending { it.updated }
-            .distinctBy { it.customer.name.trim().lowercase() }
-            .map { it.customer }
+        cache.keys.retainAll(files.map { it.nameWithoutExtension }.toSet())
+        out
+    }
+
+    /** Kurzinfos aller Inventuren, neuester Stichtag zuerst (wie [all]). */
+    fun infos(ctx: Context): List<InventoryInfo> =
+        entries(ctx).map { it.info }.sortedWith(compareByDescending<InventoryInfo> { it.stichtag }.thenBy { it.customer.lowercase() })
+
+    /** Bekannte Kunden aus früheren Inventuren (je Name einmal), für Kunden-Felder mit Vorschlägen. */
+    fun customers(ctx: Context): List<Customer> =
+        entries(ctx).sortedByDescending { it.updated }
+            .distinctBy { it.info.customer.trim().lowercase() }
+            .map { Customer(it.info.customer) }
             .filter { it.name.isNotBlank() }
             .sortedBy { it.name.lowercase() }
-    }
 
     fun writeAtomic(target: File, text: String) = de.scanportal.app.SafeFile.write(target, text)
 

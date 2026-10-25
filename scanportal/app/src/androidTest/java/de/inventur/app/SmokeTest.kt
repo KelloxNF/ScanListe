@@ -79,6 +79,13 @@ class SmokeTest {
         inv.notes["TST20003096"] = "1 Karton beschädigt, Rest in Technik prüfen"
         inv.rename("TST20002966", "FRITZ!Fon X6 schwarz (umbenannt)")
         InventoryStore.save(ctx, inv)
+        // Kurzinfos für die Übersicht: aus dem Zwischenspeicher, aber nach jedem Speichern aktuell
+        val st1 = InventoryStore.stamp(ctx, inv.id)
+        assertEquals(inv.summary(), InventoryStore.infos(ctx).single { it.id == inv.id }.summary)
+        inv.counter = "Holly Molly"
+        InventoryStore.save(ctx, inv)
+        assertTrue(st1 != InventoryStore.stamp(ctx, inv.id))
+        assertEquals("Testkunde", InventoryStore.infos(ctx).single { it.id == inv.id }.customer)
 
         // PDFs
         val stock = File(shots, "bestandsaufstellung.pdf")
@@ -178,6 +185,11 @@ class SmokeTest {
             shot("0e_doppelt_andere_liste")
             assertEquals(1, de.scanliste.app.ListStore.load(ctx, pal.id)!!.rows.size)
         }
+        // Kurzinfo der Übersicht (zwischengespeichert) folgt Änderungen an der Liste
+        assertEquals(1, de.scanliste.app.ListStore.infos(ctx).single { it.id == pal.id }.count)
+        de.scanliste.app.ListStore.load(ctx, pal.id)!!.let { it.name = "Palette 4 (umbenannt)"; de.scanliste.app.ListStore.save(ctx, it) }
+        assertEquals("Palette 4 (umbenannt)", de.scanliste.app.ListStore.infos(ctx).single { it.id == pal.id }.name)
+        de.scanliste.app.ListStore.load(ctx, pal.id)!!.let { it.name = "Palette 4"; de.scanliste.app.ListStore.save(ctx, it) }
         val idx = de.scanliste.app.OtherLists.load(ctx, pal.id)
         assertEquals("Genexis Test", idx["GNXS05DFA614"]?.listName)
 

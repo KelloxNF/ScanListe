@@ -35,15 +35,29 @@ object ListStore {
 
     fun newId(): String = UUID.randomUUID().toString()
 
-    /** Kurzinfos aller Listen, neueste zuerst. Lädt nur die kleinen Meta-Dateien. */
-    fun infos(ctx: Context): List<ListInfo> {
-        val files = dir(ctx).listFiles { f -> f.isFile && f.extension == "json" } ?: return emptyList()
-        return files.mapNotNull { f ->
+    /** Kurzinfo je Listendatei, gültig solange sich die Datei nicht ändert. */
+    private class InfoEntry(val modified: Long, val length: Long, val info: ListInfo)
+    private val infoCache = HashMap<String, InfoEntry>()
+
+    /**
+     * Kurzinfos aller Listen, neueste zuerst. Liest nur die kleinen Meta-Dateien – und auch die nur,
+     * wenn sich die Liste seit dem letzten Mal geändert hat (sonst aus dem Zwischenspeicher). Wichtig,
+     * weil sich über Monate hunderte Paletten-Listen ansammeln und die Übersicht bei jeder Rückkehr lädt.
+     */
+    fun infos(ctx: Context): List<ListInfo> = synchronized(infoCache) {
+        val files = files(ctx)
+        val out = files.mapNotNull { f ->
             val id = f.nameWithoutExtension
-            val meta = metaFile(ctx, id)
-            val fromMeta = if (meta.exists() && meta.lastModified() >= f.lastModified()) readMeta(meta) else null
-            fromMeta ?: rebuildMeta(ctx, f)
-        }.sortedByDescending { it.updated }
+            val m = f.lastModified()
+            val l = f.length()
+            infoCache[id]?.takeIf { it.modified == m && it.length == l }?.info ?: run {
+                val meta = metaFile(ctx, id)
+                val fromMeta = if (meta.exists() && meta.lastModified() >= m) readMeta(meta) else null
+                (fromMeta ?: rebuildMeta(ctx, f))?.also { infoCache[id] = InfoEntry(m, l, it) }
+            }
+        }
+        infoCache.keys.retainAll(files.map { it.nameWithoutExtension }.toSet())
+        out.sortedByDescending { it.updated }
     }
 
     /** Alle Listendateien (für den Abgleich über alle Listen). */
