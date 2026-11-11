@@ -20,7 +20,7 @@ class RoundTripTest {
         l.rules[1] = ColumnRule(listOf("Z."))
         l.expected.addAll(listOf("GNXS05DFA614", "GNXS05DFA61A"))
         l.expectedColumn = 0
-        l.addPairs(listOf("GNXS05DFA614", "Z.0225460513"))
+        l.addGroups(listOf("GNXS05DFA614", "Z.0225460513"))
         l.add("GNXS05DFA61A")   // halbe Zeile
         val r = roundTrip(ListStore.toJson(l), ListStore::fromJson)
         assertEquals(l.name, r.name)

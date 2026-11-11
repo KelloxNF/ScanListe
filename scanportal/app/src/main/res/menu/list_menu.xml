@@ -19,6 +19,16 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/action_check_missing"
+        android:title="Prüfung: fehlende anzeigen …"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_check_reset"
+        android:title="Prüfung zurücksetzen …"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_packlist"
         android:title="Packliste (PDF) …"
         app:showAsAction="never" />
@@ -36,12 +46,6 @@
     <item
         android:id="@+id/action_template"
         android:title="Als Vorlage speichern …"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/action_genexis"
-        android:checkable="true"
-        android:title="Multidata-QR-Code (paarweise)"
         app:showAsAction="never" />
 
     <item

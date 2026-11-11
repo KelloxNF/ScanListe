@@ -18,8 +18,8 @@ class GenexisScanTest {
 
     @Test fun qrIsSplitIntoPairsInOrder() {
         val l = list()
-        val r = l.addPairs(ScanList.splitValues(qr))
-        assertEquals(PairResult.Added(0, 10, 0), r)
+        val r = l.addGroups(ScanList.splitValues(qr))
+        assertEquals(GroupResult.Added(0, 10, 0), r)
         assertEquals(10, l.rows.size)
         assertEquals(listOf("GNXS05DFA614", "Z.0225460513"), l.rows[0].cells)
         assertEquals(listOf("GNXS05DFA724", "Z.022546059B"), l.rows[5].cells)
@@ -33,56 +33,56 @@ class GenexisScanTest {
 
     @Test fun oddCountIsRejectedCompletely() {
         val l = list()
-        val r = l.addPairs(listOf("A1", "B1", "A2"))
-        assertTrue(r is PairResult.Rejected)
+        val r = l.addGroups(listOf("A1", "B1", "A2"))
+        assertTrue(r is GroupResult.Rejected)
         assertEquals(0, l.rows.size)
     }
 
     @Test fun sameQrTwiceIsSkippedNotDoubled() {
         val l = list()
-        l.addPairs(ScanList.splitValues(qr))
-        assertEquals(PairResult.Added(10, 0, 10), l.addPairs(ScanList.splitValues(qr)))
+        l.addGroups(ScanList.splitValues(qr))
+        assertEquals(GroupResult.Added(10, 0, 10), l.addGroups(ScanList.splitValues(qr)))
         assertEquals(10, l.rows.size)
     }
 
     @Test fun overlappingQrAddsOnlyNewPairs() {
         val l = list()
-        l.addPairs(listOf("A1", "B1", "A2", "B2"))
-        assertEquals(PairResult.Added(2, 1, 1), l.addPairs(listOf("A2", "B2", "A3", "B3")))
+        l.addGroups(listOf("A1", "B1", "A2", "B2"))
+        assertEquals(GroupResult.Added(2, 1, 1), l.addGroups(listOf("A2", "B2", "A3", "B3")))
         assertEquals(listOf("A3", "B3"), l.rows[2].cells)
     }
 
     @Test fun valueWithDifferentPartnerIsRejected() {
         val l = list()
-        l.addPairs(listOf("A1", "B1"))
-        val r = l.addPairs(listOf("A1", "X9", "A2", "B2"))
-        assertTrue(r is PairResult.Rejected)
+        l.addGroups(listOf("A1", "B1"))
+        val r = l.addGroups(listOf("A1", "X9", "A2", "B2"))
+        assertTrue(r is GroupResult.Rejected)
         assertEquals(1, l.rows.size)
     }
 
     @Test fun halfFilledRowBlocksQrSoNoPairIsBroken() {
         val l = list()
         l.add("EINZELN")
-        val r = l.addPairs(listOf("A1", "B1"))
-        assertTrue(r is PairResult.Rejected)
+        val r = l.addGroups(listOf("A1", "B1"))
+        assertTrue(r is GroupResult.Rejected)
         assertEquals(listOf("EINZELN", ""), l.rows[0].cells)
         l.add("PARTNER")                       // Lücke füllen – danach geht es wieder
-        assertEquals(PairResult.Added(1, 1, 0), l.addPairs(listOf("A1", "B1")))
+        assertEquals(GroupResult.Added(1, 1, 0), l.addGroups(listOf("A1", "B1")))
     }
 
     @Test fun undoRemovesWholeScan() {
         val l = list()
-        l.addPairs(listOf("A1", "B1"))
-        l.addPairs(listOf("A2", "B2", "A3", "B3"))
+        l.addGroups(listOf("A1", "B1"))
+        l.addGroups(listOf("A2", "B2", "A3", "B3"))
         assertEquals(2, l.removeLastRows(2))
         assertEquals(1, l.rows.size)
         assertEquals(2, l.valueCount())
-        assertEquals(PairResult.Added(1, 1, 0), l.addPairs(listOf("A2", "B2")))   // wieder frei
+        assertEquals(GroupResult.Added(1, 1, 0), l.addGroups(listOf("A2", "B2")))   // wieder frei
     }
 
     @Test fun undoAfterRestartRemovesWholePairInGenexisMode() {
         val l = list()
-        l.addPairs(listOf("A1", "B1", "A2", "B2"))
+        l.addGroups(listOf("A1", "B1", "A2", "B2"))
         // nichts gemerkt (App neu geöffnet): ganze letzte Zeile, kein halbes Paar
         assertEquals(Undone.Rows(1), l.undoScan(null))
         assertEquals(listOf(listOf("A1", "B1")), l.rows.map { it.cells })
@@ -90,8 +90,8 @@ class GenexisScanTest {
 
     @Test fun undoRemovesRememberedQrScan() {
         val l = list()
-        l.addPairs(listOf("A1", "B1"))
-        l.addPairs(listOf("A2", "B2", "A3", "B3"))
+        l.addGroups(listOf("A1", "B1"))
+        l.addGroups(listOf("A2", "B2", "A3", "B3"))
         assertEquals(Undone.Rows(2), l.undoScan(2))
         assertEquals(1, l.rows.size)
     }

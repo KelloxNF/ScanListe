@@ -210,6 +210,57 @@ class ListTools(private val activity: ListActivity) {
             .show()
     }
 
+    // ------------------------------------------------------------ Prüfmodus
+
+    /** Zeilen, die im Prüfmodus noch nicht gescannt wurden – anzeigen und als CSV teilen. */
+    fun showUnchecked() {
+        val rows = list.uncheckedRows()
+        val total = list.filledRows().size
+        if (total == 0) { toast("Die Liste ist leer."); return }
+        if (rows.isEmpty()) { toast("Alle $total Zeilen sind geprüft."); return }
+        fun line(r: Int) = "${r + 1}: " + list.rows[r].cells.filter { it.isNotEmpty() }.joinToString(" · ")
+        val shown = rows.take(300)
+        val text = TextView(activity).apply {
+            text = shown.joinToString("\n") { line(it) } + if (rows.size > shown.size) "\n… und ${rows.size - shown.size} weitere" else ""
+            textSize = 15f
+            setTextIsSelectable(true)
+            setPadding(activity.dp(24), activity.dp(8), activity.dp(24), 0)
+        }
+        AlertDialog.Builder(activity)
+            .setTitle("Noch nicht geprüft: ${rows.size} von $total")
+            .setView(ScrollView(activity).apply {
+                addView(text, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            })
+            .setPositiveButton("Als CSV teilen") { _, _ ->
+                runCatching {
+                    Share.send(activity, "Nicht_geprueft_${Csv.fileName(list)}", "text/csv", "Nicht geprüft – ${list.name}") { out ->
+                        de.scanportal.app.ExcelCsv.write(out, buildString {
+                            append(de.scanportal.app.ExcelCsv.line(listOf("Nr") + list.columns))
+                            rows.forEach { r -> append(de.scanportal.app.ExcelCsv.line(listOf((r + 1).toString()) + list.rows[r].cells)) }
+                        })
+                    }
+                }.onFailure { toast("Teilen fehlgeschlagen: ${it.message}") }
+            }
+            .setNegativeButton("Schließen", null)
+            .show()
+    }
+
+    /** Alle Prüf-Haken entfernen; die Werte der Liste bleiben. */
+    fun resetCheck() {
+        AlertDialog.Builder(activity)
+            .setTitle("Prüfung zurücksetzen?")
+            .setMessage("Alle ${list.checkedRows()} geprüften Zeilen werden wieder als ungeprüft markiert. Die Werte der Liste bleiben erhalten.")
+            .setPositiveButton("Zurücksetzen") { _, _ ->
+                val old = list.checked.toList()
+                list.resetCheck()
+                if (!activity.persist()) { list.checked.addAll(old); return@setPositiveButton }
+                activity.afterCheckReset()
+                activity.showFeedback("Prüfung zurückgesetzt", error = false)
+            }
+            .setNegativeButton("Abbrechen", null)
+            .show()
+    }
+
     // ------------------------------------------------------------ Packliste (PDF)
 
     /** Kopfdaten abfragen, dann Packliste als PDF teilen oder auf dem Gerät speichern. */

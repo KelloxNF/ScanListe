@@ -3,6 +3,7 @@ package de.scanliste.app
 import de.scanportal.app.R
 import de.scanportal.app.DataWedge
 import de.scanportal.app.ScanHint
+import de.scanportal.app.dp
 
 import android.content.Intent
 import android.os.Bundle
@@ -10,7 +11,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
+import android.text.InputType
 import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -27,7 +31,7 @@ import java.util.Locale
 class MainActivity : AppCompatActivity() {
 
     private companion object {
-        const val GENEXIS_COLUMNS = "Seriennummer, PON-SN"
+        const val MAX_COLUMNS = 10
         const val MENU_EXPORT = 1
         const val MENU_DAY = 2
         const val MENU_TEMPLATES = 3
@@ -104,50 +108,115 @@ class MainActivity : AppCompatActivity() {
         false
     }
 
-    private fun showCreateDialog() {
-        val view = layoutInflater.inflate(R.layout.dialog_new_list, null)
-        val nameInput = view.findViewById<EditText>(R.id.input_name)
-        val columnsInput = view.findViewById<EditText>(R.id.input_columns)
-        val timestamp = view.findViewById<CheckBox>(R.id.check_timestamp)
-        val genexis = view.findViewById<CheckBox>(R.id.check_genexis)
-        genexis.setOnCheckedChangeListener { _, on ->
-            // Passende Spaltennamen vorschlagen, solange noch die Vorgabe drinsteht
-            val cur = columnsInput.text.toString().trim()
-            if (on && (cur.isEmpty() || cur == "Seriennummer")) columnsInput.setText(GENEXIS_COLUMNS)
-            if (!on && cur == GENEXIS_COLUMNS) columnsInput.setText("Seriennummer")
+    /**
+     * „Neue Liste“: Name, Spaltenanzahl (Spalten heißen vorgegeben „Spalte 1 … n“, änderbar),
+     * je Spalte optional eine Formatierung (beginnt mit / Länge – leer = Werte so übernehmen),
+     * Zeitstempel und Multidata-QR-Code. Multidata-QR-Code ist nur hier wählbar.
+     */
+    /** Offener Dialog „Neue Liste“ (für Tests). */
+    internal var createDialog: AlertDialog? = null
+        private set
+
+    internal fun showCreateDialog(): AlertDialog {
+        val pad = dp(24)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, dp(8), pad, dp(8)) }
+        fun label(t: String, top: Int = 12, size: Float = 14f) = TextView(this).apply {
+            text = t; textSize = size; setPadding(0, dp(top), 0, 0)
+        }
+        fun field(hint: String, value: String = "", number: Boolean = false, caps: Boolean = false) = EditText(this).apply {
+            this.hint = hint
+            setText(value)
+            maxLines = 1
+            inputType = when {
+                number -> InputType.TYPE_CLASS_NUMBER
+                caps -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            }
         }
 
-        nameInput.setText("Liste " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(Date()))
-        nameInput.selectAll()
+        box.addView(label("Name", 0))
+        val nameInput = field("Name der Liste", "Liste " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(Date()))
+            .apply { id = R.id.input_name; selectAll() }
+        box.addView(nameInput)
 
-        AlertDialog.Builder(this)
+        box.addView(label("Spaltenanzahl (1–$MAX_COLUMNS)"))
+        val countInput = field("1", "1", number = true).apply { id = R.id.input_column_count }
+        box.addView(countInput)
+
+        class Col(val name: EditText, val prefixes: EditText, val length: EditText)
+        val cols = ArrayList<Col>()
+        val colBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(colBox)
+        box.addView(label("Formatierung ist freiwillig: „beginnt mit“ (mehrere mit Komma) und/oder Länge. Leer = Werte werden so übernommen. Die Dublettenprüfung gilt immer.", 6, 12f))
+
+        fun rebuild(n: Int) {
+            while (cols.size < n) {
+                val i = cols.size + 1
+                val c = Col(
+                    field("Name", "Spalte $i"),
+                    field("beginnt mit (leer = egal)", caps = true),
+                    field("Länge", number = true),
+                )
+                c.name.tag = "column_name_$i"
+                val fmt = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                fmt.addView(c.prefixes, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f))
+                fmt.addView(c.length, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                val block = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                block.addView(label("Spalte $i", 12, 15f).apply { setTypeface(typeface, android.graphics.Typeface.BOLD) })
+                block.addView(c.name)
+                block.addView(fmt)
+                colBox.addView(block)
+                cols += c
+            }
+            while (cols.size > n) { cols.removeAt(cols.size - 1); colBox.removeViewAt(colBox.childCount - 1) }
+        }
+        rebuild(1)
+        countInput.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                val n = s?.toString()?.trim()?.toIntOrNull() ?: return
+                rebuild(n.coerceIn(1, MAX_COLUMNS))
+            }
+        })
+
+        val timestamp = CheckBox(this).apply { id = R.id.check_timestamp; text = "Zeitstempel je Zeile"; textSize = 15f }
+        box.addView(timestamp, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        val genexis = CheckBox(this).apply { id = R.id.check_genexis; text = "Multidata-QR-Code"; textSize = 15f }
+        box.addView(genexis)
+        box.addView(label("Ein QR-Code mit mehreren Werten füllt ganze Zeilen: je Zeile so viele Werte wie Spalten, in Spaltenreihenfolge. Nur beim Anlegen wählbar.", 0, 12f))
+
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Neue Liste")
-            .setView(view)
-            .setPositiveButton("Anlegen") { _, _ ->
-                val name = nameInput.text.toString().trim().ifEmpty { "Neue Liste" }
-                var columns = columnsInput.text.toString()
-                    .split(',', ';')
-                    .map { it.trim() }
-                    .filter { it.isNotEmpty() }
-                    .ifEmpty { listOf("Seriennummer") }
-                // Multidata-QR-Code braucht genau zwei Spalten: eine je Wert des Paars
-                if (genexis.isChecked && columns.size != 2) columns = GENEXIS_COLUMNS.split(", ")
+            .setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton("Anlegen", null)
+            .setNegativeButton("Abbrechen", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val n = countInput.text.toString().trim().toIntOrNull()
+                if (n == null || n !in 1..MAX_COLUMNS) {
+                    countInput.error = "1 bis $MAX_COLUMNS"
+                    return@setOnClickListener
+                }
+                rebuild(n)
+                val names = cols.mapIndexed { i, c -> c.name.text.toString().trim().ifEmpty { "Spalte ${i + 1}" } }
                 val list = ScanList(
                     id = ListStore.newId(),
-                    name = name,
-                    columns = columns.toMutableList(),
+                    name = nameInput.text.toString().trim().ifEmpty { "Neue Liste" },
+                    columns = names.toMutableList(),
                     withTimestamp = timestamp.isChecked,
                     genexis = genexis.isChecked,
                 )
-                // Genexis: Formatprüfung vorbelegen, damit vertauschte Paare auffallen (änderbar über ⋮ → Formatprüfung)
-                if (genexis.isChecked) {
-                    list.rules[0] = ColumnRule(listOf("GNXS"))
-                    list.rules[1] = ColumnRule(listOf("Z."))
-                }
+                cols.forEachIndexed { i, c -> list.rules[i] = ColumnRule.parse(c.prefixes.text.toString(), c.length.text.toString()) }
+                dialog.dismiss()
                 if (trySave(list)) open(list.id)
             }
-            .setNegativeButton("Abbrechen", null)
-            .show()
+        }
+        dialog.setOnDismissListener { if (createDialog === dialog) createDialog = null }
+        createDialog = dialog
+        dialog.show()
+        return dialog
     }
 
     private fun showListMenu(list: ListInfo) {

@@ -48,6 +48,7 @@ class ListActivity : AppCompatActivity() {
     private lateinit var feedbackText: TextView
     private lateinit var input: EditText
     private lateinit var addButton: Button
+    private lateinit var checkBox: android.widget.CheckBox
     internal lateinit var tones: Tones
     private var receiverRegistered = false
 
@@ -56,6 +57,9 @@ class ListActivity : AppCompatActivity() {
      * 0 = ein einzelner Wert, n > 0 = n Zeilen aus einem Multidata-QR-Code. Gilt für diese Sitzung.
      */
     private val undoStack = ArrayDeque<Int>()
+
+    /** Prüfmodus: je Scan die dabei neu geprüften Werte, für „Rückgängig“. */
+    private val checkUndo = ArrayDeque<List<String>>()
 
     /** Liste wurde gespeichert, die Kurzinfo für die Übersicht aber noch nicht. */
     private var infoDirty = false
@@ -126,6 +130,10 @@ class ListActivity : AppCompatActivity() {
             }
         }
 
+        checkBox = findViewById(R.id.check_mode)
+        checkBox.isChecked = list.checkMode
+        checkBox.setOnCheckedChangeListener { _, on -> setCheckMode(on) }
+
         tones = Tones(this)
         updateStatus()
         scrollToEnd()
@@ -178,6 +186,7 @@ class ListActivity : AppCompatActivity() {
     private fun handleValue(raw: String, type: String?): Boolean {
         // QR-Code einer Packliste: wird zur Soll-Liste (Wareneingang), nie selbst ein Wert
         if (PackCode.isPackCode(raw)) return tools.applyPackCode(raw)
+        if (list.checkMode) return handleCheck(raw)
         if (list.closed) {
             showFeedback("✗ ${ScanList.CLOSED}", error = true)
             tones.error()
@@ -186,9 +195,11 @@ class ListActivity : AppCompatActivity() {
         val before = list.targetReached()
         if (list.genexis) {
             val parts = ScanList.splitValues(raw)
-            if (parts.size > 1) return handlePairs(parts, before)
             if (parts.isEmpty()) return false
-            // Multidata-QR-Code nimmt nur QR-Codes mit mehreren Werten – ein Einzelwert würde ein Paar zerreißen
+            // Bei einer Spalte ist jeder Wert eine eigene Zeile – auch ein einzelner Barcode passt
+            if (parts.size > 1 || list.groupSize == 1) return handleGroups(parts, before)
+            // Bei mehreren Spalten nimmt der Multidata-QR-Code nur QR-Codes mit mehreren Werten –
+            // ein Einzelwert würde eine Zeile zerreißen
             showFeedback("✗ Kein Multidata-QR-Code: \"${short(raw)}\" ist nur ein einzelner Wert. Nicht übernommen.", error = true)
             tones.error()
             return false
@@ -222,7 +233,7 @@ class ListActivity : AppCompatActivity() {
                 adapter.notifyDataSetChanged()
                 val typeInfo = if (type != null) " ($type)" else ""
                 val many = ScanList.splitValues(raw).size
-                val hint = if (many > 1 && list.columns.size == 2) " · QR-Code mit $many Werten in einer Zelle – für Paare ⋮ → Multidata-QR-Code" else ""
+                val hint = if (many > 1) " · QR-Code mit $many Werten in einer Zelle – zum Verteilen auf Spalten eine neue Liste mit „Multidata-QR-Code“ anlegen" else ""
                 val warn = otherWarning(listOf(list.rows[result.row].cells[result.col]))
                 if (warn != null) {
                     showFeedback("$warn${targetNote()}", error = false, warn = true)
@@ -239,18 +250,18 @@ class ListActivity : AppCompatActivity() {
         }
     }
 
-    /** Multidata-QR-Code: QR-Code mit mehreren Werten paarweise auf Zeilen verteilen. */
-    private fun handlePairs(parts: List<String>, before: Boolean): Boolean {
-        return when (val r = list.addPairs(parts)) {
-            is PairResult.Rejected -> {
+    /** Multidata-QR-Code: QR-Code mit mehreren Werten in Gruppen (so viele wie Spalten) auf Zeilen verteilen. */
+    private fun handleGroups(parts: List<String>, before: Boolean): Boolean {
+        return when (val r = list.addGroups(parts)) {
+            is GroupResult.Rejected -> {
                 showFeedback("✗ ${r.message}", error = true)
                 tones.error()
                 r.row?.let { recycler.scrollToPosition(it) }
                 return false
             }
-            is PairResult.Added -> {
+            is GroupResult.Added -> {
                 if (r.rows == 0) {
-                    showFeedback("✗ Alle ${r.skipped} Paare dieses QR-Codes sind schon erfasst.", error = true)
+                    showFeedback("✗ Alle ${r.skipped} ${rowsWord(r.skipped)} dieses QR-Codes sind schon erfasst.", error = true)
                     tones.error()
                     return false
                 }
@@ -267,10 +278,10 @@ class ListActivity : AppCompatActivity() {
                 val added = (r.firstRow until r.firstRow + r.rows).flatMap { list.rows[it].cells }
                 val warn = otherWarning(added)
                 if (warn != null) {
-                    showFeedback("${r.rows} ${if (r.rows == 1) "Paar" else "Paare"} → $range$skip · $warn${targetNote()}", error = false, warn = true)
+                    showFeedback("${r.rows} ${rowsWord(r.rows)} → $range$skip · $warn${targetNote()}", error = false, warn = true)
                     tones.error()
                 } else {
-                    showFeedback("✓ ${r.rows} ${if (r.rows == 1) "Paar" else "Paare"} → $range$skip${targetNote()}", error = false)
+                    showFeedback("✓ ${r.rows} ${rowsWord(r.rows)} → $range$skip${targetNote()}", error = false)
                     signalOk()
                 }
                 scrollToEnd()
@@ -279,6 +290,86 @@ class ListActivity : AppCompatActivity() {
                 return true
             }
         }
+    }
+
+    private fun rowsWord(n: Int) = if (n == 1) "Zeile" else "Zeilen"
+
+    // ---------- Prüfmodus ----------
+
+    private fun setCheckMode(on: Boolean) {
+        if (on == list.checkMode) return
+        list.checkMode = on
+        if (!persist()) { list.checkMode = !on; checkBox.isChecked = !on; return }
+        checkUndo.clear()
+        invalidateOptionsMenu()
+        updateStatus()
+        adapter.notifyDataSetChanged()
+        showFeedback(
+            if (on) "Prüfmodus an: Scans werden mit der Liste verglichen, nichts wird eingetragen. Einzelne Barcodes und Multidata-QR-Codes gehen beide."
+            else "Prüfmodus aus: Scans werden wieder eingetragen.",
+            error = false,
+        )
+    }
+
+    /** Prüfmodus: Werte des Scans mit der Liste vergleichen. true = mindestens ein Wert neu geprüft. */
+    private fun handleCheck(raw: String): Boolean {
+        val parts = ScanList.splitValues(raw)
+        if (parts.isEmpty()) return false
+        val r = list.check(parts)
+        val newly = r.found.map { it.first }
+        if (newly.isNotEmpty()) {
+            if (!persist()) { list.uncheck(newly); return false }
+            checkUndo.addLast(newly)
+            if (checkUndo.size > 500) checkUndo.removeFirst()
+        }
+        adapter.notifyDataSetChanged()
+        updateStatus()
+        val total = list.filledRows().size
+        val done = list.checkedRows()
+        val progress = "$done von $total geprüft"
+        val rowsFound = r.found.map { it.second + 1 }.distinct().sorted()
+        val where = when (rowsFound.size) {
+            0 -> ""
+            1 -> "Zeile ${rowsFound[0]}"
+            else -> "Zeilen ${rowsFound.take(5).joinToString(", ")}${if (rowsFound.size > 5) " …" else ""}"
+        }
+        when {
+            r.unknown.isNotEmpty() -> {
+                val names = r.unknown.take(3).joinToString(", ") { "\"${it.take(40)}\"" } + if (r.unknown.size > 3) " …" else ""
+                val ok = if (newly.isNotEmpty()) "${newly.size} geprüft ($where), aber " else ""
+                showFeedback("✗ ${ok}nicht in der Liste: $names · $progress", error = true)
+                tones.error()
+            }
+            newly.isEmpty() -> {
+                val rows = r.again.mapNotNull { list.find(it)?.first?.plus(1) }.distinct().sorted()
+                showFeedback("Schon geprüft: ${if (rows.size == 1) "Zeile ${rows[0]}" else "Zeilen ${rows.take(5).joinToString(", ")}"} · $progress", error = false, warn = true)
+                tones.error()
+            }
+            else -> {
+                val all = done == total
+                showFeedback("✓ Geprüft: $where · $progress${if (all) " · ALLES GEPRÜFT" else ""}", error = false)
+                if (all) tones.done() else tones.ok()
+            }
+        }
+        r.found.firstOrNull()?.let { recycler.scrollToPosition(it.second) }
+        return newly.isNotEmpty()
+    }
+
+    /** „Rückgängig“ im Prüfmodus: die zuletzt geprüften Werte wieder als ungeprüft markieren. */
+    private fun undoCheck() {
+        val last = checkUndo.removeLastOrNull()
+        if (last == null) { Toast.makeText(this, "Nichts zurückzunehmen", Toast.LENGTH_SHORT).show(); return }
+        list.uncheck(last)
+        adapter.notifyDataSetChanged()
+        updateStatus()
+        if (persist()) showFeedback("↶ Prüfung zurückgenommen: ${last.size} ${if (last.size == 1) "Wert" else "Werte"}", error = false)
+    }
+
+    internal fun afterCheckReset() {
+        checkUndo.clear()
+        adapter.notifyDataSetChanged()
+        updateStatus()
+        invalidateOptionsMenu()
     }
 
     /**
@@ -331,6 +422,18 @@ class ListActivity : AppCompatActivity() {
         val (r, c) = list.nextSlot()
         val next = if (list.columns.size > 1) "Zeile ${r + 1} → ${list.columns[c]}" else "Zeile ${r + 1}"
         val parts = mutableListOf<String>()
+        if (list.checkMode) {
+            parts += "PRÜFMODUS"
+            parts += "Geprüft: ${list.checkedRows()} von ${list.filledRows().size} Zeilen"
+            if (list.closed) parts += "abgeschlossen"
+            statusText.text = parts.joinToString(" · ")
+            input.isEnabled = true
+            addButton.isEnabled = true
+            addButton.text = "Prüfen"
+            return
+        }
+        addButton.text = "Hinzufügen"
+        if (list.checked.isNotEmpty()) parts += "Geprüft: ${list.checkedRows()} von ${list.filledRows().size}"
         if (list.closed) parts += "ABGESCHLOSSEN"
         if (list.genexis) parts += "Multidata-QR-Code"
         list.target?.let { parts += "Ziel: ${list.completeRows()} von $it" }
@@ -369,6 +472,7 @@ class ListActivity : AppCompatActivity() {
 
     private fun confirmDeleteRow(pos: Int) {
         if (pos !in list.rows.indices || blockedByClose()) return
+        if (list.checkMode) { Toast.makeText(this, "Im Prüfmodus wird nichts gelöscht – Prüfmodus erst ausschalten", Toast.LENGTH_SHORT).show(); return }
         val values = list.rows[pos].cells.filter { it.isNotEmpty() }.joinToString(", ")
         AlertDialog.Builder(this)
             .setTitle("Zeile ${pos + 1} löschen?")
@@ -385,6 +489,7 @@ class ListActivity : AppCompatActivity() {
     }
 
     private fun undo() {
+        if (list.checkMode) { undoCheck(); return }
         if (blockedByClose()) return
         val message = when (val u = list.undoScan(undoStack.removeLastOrNull())) {
             null -> { Toast.makeText(this, "Liste ist leer", Toast.LENGTH_SHORT).show(); return }
@@ -394,17 +499,6 @@ class ListActivity : AppCompatActivity() {
         adapter.notifyDataSetChanged()
         updateStatus()
         if (persist()) showFeedback(message, error = false)
-    }
-
-    private fun toggleGenexis() {
-        list.genexis = !list.genexis
-        if (!persist()) { list.genexis = !list.genexis; return }
-        invalidateOptionsMenu()
-        updateStatus()
-        showFeedback(
-            if (list.genexis) "Multidata-QR-Code an: nur QR-Codes mit mehreren Werten, paarweise auf Zeilen verteilt" else "Multidata-QR-Code aus",
-            error = false,
-        )
     }
 
     // ---------- Export ----------
@@ -450,10 +544,9 @@ class ListActivity : AppCompatActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.list_menu, menu)
-        menu.findItem(R.id.action_genexis)?.apply {
-            isVisible = list.columns.size == 2   // ein Paar = genau eine Zeile mit zwei Spalten
-            isChecked = list.genexis
-        }
+        val checking = list.checkMode || list.checked.isNotEmpty()
+        menu.findItem(R.id.action_check_missing)?.isVisible = checking
+        menu.findItem(R.id.action_check_reset)?.isVisible = list.checked.isNotEmpty()
         menu.findItem(R.id.action_close)?.title = if (list.closed) "Liste wieder öffnen" else "Liste abschließen"
         val hasExpected = list.expected.isNotEmpty()
         menu.findItem(R.id.action_expected_missing)?.isVisible = hasExpected
@@ -470,7 +563,8 @@ class ListActivity : AppCompatActivity() {
         R.id.action_close -> { tools.toggleClosed(); true }
         R.id.action_next -> { tools.nextPalette(auto = false); true }
         R.id.action_template -> { tools.saveTemplate(); true }
-        R.id.action_genexis -> { toggleGenexis(); true }
+        R.id.action_check_missing -> { tools.showUnchecked(); true }
+        R.id.action_check_reset -> { tools.resetCheck(); true }
         R.id.action_rules -> { tools.editRules(); true }
         R.id.action_target -> { tools.editTarget(); true }
         R.id.action_expected_load -> { expectedLauncher.launch(arrayOf("*/*")); true }
@@ -537,13 +631,21 @@ private class RowAdapter(
         val (nextRow, nextCol) = list.nextSlot()
         val stripe = ContextCompat.getColor(ctx, R.color.row_stripe)
         val highlight = ContextCompat.getColor(ctx, R.color.next_cell)
+        val checkedColor = ContextCompat.getColor(ctx, R.color.row_checked)
+        val checking = list.checkMode || list.checked.isNotEmpty()
 
-        holder.row.setBackgroundColor(if (position % 2 == 1) stripe else Color.TRANSPARENT)
+        holder.row.setBackgroundColor(
+            when {
+                checking && list.isRowChecked(row) -> checkedColor   // im Prüfmodus gescannt
+                position % 2 == 1 -> stripe
+                else -> Color.TRANSPARENT
+            },
+        )
         (holder.row.getChildAt(0) as TextView).text = (position + 1).toString()
         row.cells.forEachIndexed { i, value ->
             val tv = holder.row.getChildAt(1 + i) as TextView
             tv.text = value
-            tv.setBackgroundColor(if (position == nextRow && i == nextCol) highlight else Color.TRANSPARENT)
+            tv.setBackgroundColor(if (!list.checkMode && position == nextRow && i == nextCol) highlight else Color.TRANSPARENT)
         }
         if (list.withTimestamp) {
             (holder.row.getChildAt(1 + list.columns.size) as TextView).text = Csv.formatTime(row.time)

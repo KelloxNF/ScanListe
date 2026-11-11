@@ -31,13 +31,23 @@ data class ColumnRule(val prefixes: List<String> = emptyList(), val length: Int?
     }
 }
 
-/** Ergebnis eines Multidata-QR-Codes (QR-Code mit mehreren Werten, je zwei gehören zusammen). */
-sealed class PairResult {
-    /** [rows] neue Zeilen ab [firstRow]; [skipped] Paare standen schon vollständig in der Liste. */
-    data class Added(val firstRow: Int, val rows: Int, val skipped: Int) : PairResult()
+/** Ergebnis eines Multidata-QR-Codes (QR-Code mit mehreren Werten, je Zeile so viele wie Spalten). */
+sealed class GroupResult {
+    /** [rows] neue Zeilen ab [firstRow]; [skipped] Zeilen standen schon vollständig in der Liste. */
+    data class Added(val firstRow: Int, val rows: Int, val skipped: Int) : GroupResult()
     /** Nichts übernommen; [message] erklärt warum, [row] zeigt ggf. auf die betroffene Zeile. */
-    data class Rejected(val message: String, val row: Int? = null) : PairResult()
+    data class Rejected(val message: String, val row: Int? = null) : GroupResult()
 }
+
+/** Ergebnis eines Scans im Prüfmodus. */
+data class CheckResult(
+    /** Werte, die in der Liste stehen und jetzt zum ersten Mal geprüft wurden, mit Zeile. */
+    val found: List<Pair<String, Int>>,
+    /** Werte, die schon vorher geprüft waren. */
+    val again: List<String>,
+    /** Werte, die nicht in der Liste stehen. */
+    val unknown: List<String>,
+)
 
 /** Was „Letzten Scan rückgängig“ entfernt hat. */
 sealed class Undone {
@@ -71,8 +81,8 @@ class ScanList(
     val created: Long = System.currentTimeMillis(),
     var updated: Long = created,
     /**
-     * Multidata-QR-Code: Ein QR-Code mit mehreren Werten (je Zeile ein Wert) wird in Paare zerlegt –
-     * 1.+2. Wert, 3.+4. Wert … Jedes Paar kommt in eine eigene Zeile (1. Spalte / 2. Spalte).
+     * Multidata-QR-Code (nur beim Anlegen wählbar): Ein QR-Code mit mehreren Werten wird in Gruppen zu
+     * so vielen Werten zerlegt, wie die Liste Spalten hat; jede Gruppe kommt in eine eigene Zeile.
      */
     var genexis: Boolean = false,
     /** Formatprüfung je Spalte (Index = Spalte), null = keine Prüfung. */
@@ -84,6 +94,10 @@ class ScanList(
     var target: Int? = null,
     /** Abgeschlossen (z. B. Palette verpackt): nimmt keine Scans mehr an, bis sie wieder geöffnet wird. */
     var closed: Boolean = false,
+    /** Prüfmodus an: Scans werden nicht eingetragen, sondern mit den Werten der Liste verglichen. */
+    var checkMode: Boolean = false,
+    /** Im Prüfmodus schon gescannte (bestätigte) Werte, in der Reihenfolge der Prüfung. */
+    val checked: LinkedHashSet<String> = LinkedHashSet(),
 ) {
     companion object {
         const val CLOSED = "Liste ist abgeschlossen – nicht übernommen. Zum Weiterscannen ⋮ → „Liste wieder öffnen“."
@@ -172,81 +186,131 @@ class ScanList(
         return AddResult.Added(r, c)
     }
 
+    /** Werte je Zeile beim Multidata-QR-Code: so viele, wie die Liste Spalten hat. */
+    val groupSize: Int get() = columns.size
+
     /**
-     * Multidata-QR-Code: übernimmt [values] paarweise, jedes Paar in eine neue Zeile.
-     * Alles oder nichts – bei einem Problem wird kein einziger Wert übernommen, damit kein Paar
-     * auseinandergerissen wird. Paare, die schon vollständig in der Liste stehen, werden übersprungen.
+     * Multidata-QR-Code: übernimmt [values] in Gruppen zu [groupSize] Werten, jede Gruppe in eine neue
+     * Zeile (1. Wert → Spalte 1, 2. Wert → Spalte 2 …). Alles oder nichts – bei einem Problem wird kein
+     * einziger Wert übernommen, damit keine Gruppe auseinandergerissen wird. Gruppen, die schon
+     * vollständig in derselben Zeile stehen, werden übersprungen.
      */
-    fun addPairs(values: List<String>): PairResult {
-        if (closed) return PairResult.Rejected(CLOSED)
-        if (columns.size < 2) return PairResult.Rejected("Multidata-QR-Code braucht 2 Spalten.")
-        if (values.size % 2 != 0) {
-            return PairResult.Rejected("${values.size} Werte im QR-Code – ungerade Anzahl, Paare unvollständig. Nichts übernommen.")
+    fun addGroups(values: List<String>): GroupResult {
+        if (closed) return GroupResult.Rejected(CLOSED)
+        val n = groupSize
+        if (n < 1) return GroupResult.Rejected("Die Liste hat keine Spalten.")
+        if (values.isEmpty()) return GroupResult.Rejected("Der QR-Code enthält keine Werte.")
+        if (values.size % n != 0) {
+            return GroupResult.Rejected(
+                "${values.size} Werte im QR-Code – nicht durch $n teilbar (je Zeile $n Werte), eine Zeile wäre unvollständig. Nichts übernommen.",
+            )
         }
         values.groupingBy { it }.eachCount().entries.firstOrNull { it.value > 1 }?.let {
-            return PairResult.Rejected("\"${it.key}\" steht mehrfach im QR-Code. Nichts übernommen.")
+            return GroupResult.Rejected("\"${it.key}\" steht mehrfach im QR-Code. Nichts übernommen.")
         }
         val last = rows.lastOrNull()
-        if (last != null && last.cells.any { it.isNotEmpty() } && last.cells.take(2).any { it.isEmpty() }) {
-            return PairResult.Rejected(
+        if (last != null && last.cells.any { it.isNotEmpty() } && last.cells.any { it.isEmpty() }) {
+            return GroupResult.Rejected(
                 "Zeile ${rows.size} ist unvollständig – erst den fehlenden Wert scannen oder rückgängig machen. Nichts übernommen.",
                 rows.size - 1,
             )
         }
-        val fresh = ArrayList<Pair<String, String>>()
+        val fresh = ArrayList<List<String>>()
         var skipped = 0
-        for ((a, b) in values.chunked(2).map { it[0] to it[1] }) {
-            val hasA = a in this.values
-            val hasB = b in this.values
+        for (g in values.chunked(n)) {
+            val present = g.filter { it in this.values }
             when {
-                hasA && hasB && find(a)?.let { (r, _) -> rows[r].cells.take(2) == listOf(a, b) } == true -> skipped++
-                hasA || hasB -> {
-                    val v = if (hasA) a else b
+                present.size == n && find(g[0])?.let { (r, _) -> rows[r].cells == g } == true -> skipped++
+                present.isNotEmpty() -> {
+                    val v = present.first()
                     val r = find(v)?.first
-                    return PairResult.Rejected(
-                        "\"$v\" steht schon in Zeile ${(r ?: 0) + 1}, aber nicht mit demselben Partner. Nichts übernommen.",
+                    return GroupResult.Rejected(
+                        if (n == 1) "\"$v\" steht schon in Zeile ${(r ?: 0) + 1}. Nichts übernommen."
+                        else "\"$v\" steht schon in Zeile ${(r ?: 0) + 1}, aber nicht mit denselben anderen Werten. Nichts übernommen.",
                         r,
                     )
                 }
                 else -> {
-                    pairProblem(a, b)?.let { return PairResult.Rejected("$it Nichts übernommen.") }
-                    fresh.add(a to b)
+                    groupProblem(g)?.let { return GroupResult.Rejected("$it Nichts übernommen.") }
+                    fresh.add(g)
                 }
             }
         }
         target?.let { t ->
             val free = t - rows.size
             if (fresh.size > free) {
-                return PairResult.Rejected(
+                return GroupResult.Rejected(
                     if (free <= 0) "Zielmenge erreicht ($t von $t). Nichts übernommen."
-                    else "Nur noch $free von $t frei, der QR-Code hat ${fresh.size} neue Paare. Nichts übernommen.",
+                    else "Nur noch $free von $t frei, der QR-Code hat ${fresh.size} neue Zeilen. Nichts übernommen.",
                 )
             }
         }
         val first = rows.size
         val now = System.currentTimeMillis()
-        for ((a, b) in fresh) {
-            val cells = MutableList(columns.size) { "" }
-            cells[0] = a; cells[1] = b
-            rows.add(ScanRow(cells, now))
-            this.values.add(a); this.values.add(b)
+        for (g in fresh) {
+            rows.add(ScanRow(g.toMutableList(), now))
+            this.values.addAll(g)
         }
         if (fresh.isNotEmpty()) updated = now
-        return PairResult.Added(first, fresh.size, skipped)
+        return GroupResult.Added(first, fresh.size, skipped)
     }
 
-    /** Formatprüfung und Soll-Liste für ein Paar; erkennt vertauschte Reihenfolge. */
-    private fun pairProblem(a: String, b: String): String? {
-        val pa = problem(a, 0)
-        val pb = problem(b, 1)
-        if (pa == null && pb == null) return null
-        val formatOnly = rules.take(2).any { it != null }
-        if (formatOnly && rules[0]?.accepts(b) != false && rules[1]?.accepts(a) != false &&
-            (rules[0]?.accepts(a) == false || rules[1]?.accepts(b) == false)
-        ) {
-            return "Reihenfolge im QR-Code vertauscht: \"$a\" / \"$b\"."
+    /** Formatprüfung und Soll-Liste für eine Gruppe; erkennt bei 2 Spalten eine vertauschte Reihenfolge. */
+    private fun groupProblem(g: List<String>): String? {
+        val problems = g.mapIndexed { c, v -> problem(v, c) }
+        val first = problems.firstOrNull { it != null } ?: return null
+        if (g.size == 2) {
+            val (a, b) = g
+            val r0 = rules.getOrNull(0)
+            val r1 = rules.getOrNull(1)
+            if ((r0 != null || r1 != null) && r0?.accepts(b) != false && r1?.accepts(a) != false &&
+                (r0?.accepts(a) == false || r1?.accepts(b) == false)
+            ) return "Reihenfolge im QR-Code vertauscht: \"$a\" / \"$b\"."
         }
-        return "${pa ?: pb}."
+        return "$first."
+    }
+
+    // ------------------------------------------------------------ Prüfmodus
+
+    /**
+     * Prüfmodus: vergleicht die Werte eines Scans (Einzelwert oder Multidata-QR-Code) mit der Liste,
+     * ohne etwas einzutragen. Gefundene Werte gelten als geprüft; funktioniert auch in abgeschlossenen Listen.
+     */
+    fun check(scanned: List<String>): CheckResult {
+        val found = ArrayList<Pair<String, Int>>()
+        val again = ArrayList<String>()
+        val unknown = ArrayList<String>()
+        for (v in scanned.distinct()) {
+            when {
+                v !in values -> unknown += v
+                v in checked -> again += v
+                else -> { checked += v; found += v to (find(v)?.first ?: 0) }
+            }
+        }
+        if (found.isNotEmpty()) updated = System.currentTimeMillis()
+        return CheckResult(found, again, unknown)
+    }
+
+    /** Nimmt die zuletzt geprüften Werte wieder zurück (Rückgängig im Prüfmodus). */
+    fun uncheck(values: Collection<String>) {
+        if (checked.removeAll(values.toSet())) updated = System.currentTimeMillis()
+    }
+
+    /** Eine Zeile gilt als geprüft, sobald einer ihrer Werte gescannt wurde (z. B. nur die Seriennummer). */
+    fun isRowChecked(row: ScanRow): Boolean = row.cells.any { it.isNotEmpty() && it in checked }
+
+    /** Zeilen mit mindestens einem Wert. */
+    fun filledRows(): List<ScanRow> = rows.filter { r -> r.cells.any { it.isNotEmpty() } }
+
+    fun checkedRows(): Int = filledRows().count { isRowChecked(it) }
+
+    /** Indizes der Zeilen, die im Prüfmodus noch nicht gescannt wurden. */
+    fun uncheckedRows(): List<Int> =
+        rows.indices.filter { i -> rows[i].cells.any { it.isNotEmpty() } && !isRowChecked(rows[i]) }
+
+    /** Prüfung von vorn beginnen. */
+    fun resetCheck() {
+        if (checked.isNotEmpty()) { checked.clear(); updated = System.currentTimeMillis() }
     }
 
     // ------------------------------------------------------------ Zurücknehmen
@@ -255,7 +319,7 @@ class ScanList(
     fun removeLastRows(count: Int): Int {
         var n = 0
         while (n < count && rows.isNotEmpty()) {
-            rows.removeAt(rows.size - 1).cells.forEach { values.remove(it) }
+            rows.removeAt(rows.size - 1).cells.forEach { values.remove(it); checked.remove(it) }
             n++
         }
         if (n > 0) updated = System.currentTimeMillis()
@@ -264,8 +328,8 @@ class ScanList(
 
     /**
      * „Letzten Scan rückgängig“. [lastScanRows] = Zeilen des zuletzt gemerkten Scans
-     * (0 = ein Einzelwert, > 0 = ein Genexis-QR-Code, null = nichts gemerkt, z. B. nach Neustart).
-     * Im Multidata-Modus werden immer ganze Zeilen entfernt – nie ein halbes Paar.
+     * (0 = ein Einzelwert, > 0 = ein Multidata-QR-Code, null = nichts gemerkt, z. B. nach Neustart).
+     * Im Multidata-Modus werden immer ganze Zeilen entfernt – nie eine halbe Zeile.
      * null = Liste war leer.
      */
     fun undoScan(lastScanRows: Int?): Undone? {
@@ -289,6 +353,7 @@ class ScanList(
         val value = last.cells[i]
         last.cells[i] = ""
         values.remove(value)
+        checked.remove(value)
         if (last.cells.all { it.isEmpty() }) rows.removeAt(rows.size - 1)
         updated = System.currentTimeMillis()
         return value
@@ -296,7 +361,7 @@ class ScanList(
 
     fun removeRow(index: Int) {
         if (index in rows.indices) {
-            rows[index].cells.forEach { values.remove(it) }
+            rows[index].cells.forEach { values.remove(it); checked.remove(it) }
             rows.removeAt(index)
             updated = System.currentTimeMillis()
         }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dialog „Neue Liste“ (im Code gebaut) – feste IDs für Tests und Zustandssicherung -->
+    <item name="input_name" type="id" />
+    <item name="input_column_count" type="id" />
+    <item name="check_timestamp" type="id" />
+    <item name="check_genexis" type="id" />
+</resources>

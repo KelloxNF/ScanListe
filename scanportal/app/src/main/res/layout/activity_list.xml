@@ -15,6 +15,15 @@
         android:textSize="15sp"
         android:textStyle="bold" />
 
+    <CheckBox
+        android:id="@+id/check_mode"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="4dp"
+        android:paddingEnd="12dp"
+        android:text="Prüfmodus – Scans mit der Liste vergleichen, nicht eintragen"
+        android:textSize="14sp" />
+
     <TextView
         android:id="@+id/feedback"
         android:layout_width="match_parent"

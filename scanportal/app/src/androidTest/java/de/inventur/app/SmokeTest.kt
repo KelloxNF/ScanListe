@@ -116,7 +116,17 @@ class SmokeTest {
             shot("0i_sperrmodus")
         }
         assertFalse(de.scanportal.app.Kiosk.isOn(ctx))
-        ActivityScenario.launch(de.scanliste.app.MainActivity::class.java).use { shot("0_scanliste") }
+        ActivityScenario.launch(de.scanliste.app.MainActivity::class.java).use { sc ->
+            shot("0_scanliste")
+            // Dialog „Neue Liste“: 3 Spalten → „Spalte 1…3“, Multidata-QR-Code nur hier wählbar
+            sc.onActivity { a ->
+                val d = a.showCreateDialog()
+                d.findViewById<android.widget.EditText>(de.scanportal.app.R.id.input_column_count)!!.setText("3")
+                d.findViewById<android.widget.CheckBox>(de.scanportal.app.R.id.check_genexis)!!.isChecked = true
+            }
+            shot("0a_neue_liste")
+            sc.onActivity { a -> a.createDialog?.dismiss() }
+        }
 
         // Multidata-QR-Code: ein QR-Code mit 3 Paaren landet in 3 Zeilen
         val gx = de.scanliste.app.ScanList(
@@ -162,6 +172,27 @@ class SmokeTest {
             assertEquals(5, l.rows.size)
             assertTrue(l.targetReached())
             assertEquals(0, l.missing().size)
+        }
+        // Prüfmodus: Scans werden verglichen, nicht eingetragen – Einzelwert und Multidata-QR-Code
+        ActivityScenario.launch<de.scanliste.app.ListActivity>(gxIntent).use { sc ->
+            instr.waitForIdleSync(); Thread.sleep(400)
+            sc.onActivity { it.findViewById<android.widget.CheckBox>(de.scanportal.app.R.id.check_mode).isChecked = true }
+            instr.waitForIdleSync()
+            ctx.sendBroadcast(Intent(DataWedge.SCAN_ACTION).setPackage(ctx.packageName)
+                .putExtra(DataWedge.EXTRA_DATA, "Z.0225460516"))
+            instr.waitForIdleSync(); Thread.sleep(600)
+            ctx.sendBroadcast(Intent(DataWedge.SCAN_ACTION).setPackage(ctx.packageName)
+                .putExtra(DataWedge.EXTRA_DATA, "GNXS05DFA6FE\nZ.0225460588\nGNXS0NICHTDA"))
+            instr.waitForIdleSync(); Thread.sleep(600)
+            shot("0d2_pruefmodus")
+            val l = de.scanliste.app.ListStore.load(ctx, gx.id)!!
+            assertEquals(5, l.rows.size)
+            assertTrue(l.checkMode)
+            assertEquals(2, l.checkedRows())
+            assertEquals(listOf(0, 2, 4), l.uncheckedRows())
+            sc.onActivity { it.findViewById<android.widget.CheckBox>(de.scanportal.app.R.id.check_mode).isChecked = false }
+            instr.waitForIdleSync()
+            assertFalse(de.scanliste.app.ListStore.load(ctx, gx.id)!!.checkMode)
         }
         // Datensicherung: sichern, Liste löschen, einspielen → Liste ist wieder da
         val bak = File(ctx.cacheDir, "test-sicherung.zip")

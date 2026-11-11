@@ -32,16 +32,16 @@ class ListFeaturesTest {
 
     @Test fun swappedPairIsDetected() {
         val l = genexis()
-        val r = l.addPairs(listOf("Z.0225460513", "GNXS05DFA614"))
-        assertTrue(r is PairResult.Rejected && r.message.contains("vertauscht"))
+        val r = l.addGroups(listOf("Z.0225460513", "GNXS05DFA614"))
+        assertTrue(r is GroupResult.Rejected && r.message.contains("vertauscht"))
         assertEquals(0, l.rows.size)
-        assertEquals(PairResult.Added(0, 1, 0), l.addPairs(listOf("GNXS05DFA614", "Z.0225460513")))
+        assertEquals(GroupResult.Added(0, 1, 0), l.addGroups(listOf("GNXS05DFA614", "Z.0225460513")))
     }
 
     @Test fun oneBadPairRejectsWholeQr() {
         val l = genexis()
-        val r = l.addPairs(listOf("GNXS05DFA614", "Z.0225460513", "XXXX", "Z.0225460516"))
-        assertTrue(r is PairResult.Rejected)
+        val r = l.addGroups(listOf("GNXS05DFA614", "Z.0225460513", "XXXX", "Z.0225460516"))
+        assertTrue(r is GroupResult.Rejected)
         assertEquals(0, l.rows.size)
     }
 
@@ -58,8 +58,8 @@ class ListFeaturesTest {
 
     @Test fun expectedListWithPairs() {
         val l = genexis().apply { expected.addAll(listOf("GNXS05DFA614")) }
-        assertTrue(l.addPairs(listOf("GNXS05DFA61A", "Z.0225460516")) is PairResult.Rejected)
-        assertEquals(PairResult.Added(0, 1, 0), l.addPairs(listOf("GNXS05DFA614", "Z.0225460513")))
+        assertTrue(l.addGroups(listOf("GNXS05DFA61A", "Z.0225460516")) is GroupResult.Rejected)
+        assertEquals(GroupResult.Added(0, 1, 0), l.addGroups(listOf("GNXS05DFA614", "Z.0225460513")))
         assertEquals(emptyList<String>(), l.missing())
     }
 
@@ -82,10 +82,10 @@ class ListFeaturesTest {
 
     @Test fun targetRejectsQrThatDoesNotFit() {
         val l = genexis().apply { rules[0] = null; rules[1] = null; target = 3 }
-        l.addPairs(listOf("A1", "B1", "A2", "B2"))
-        val r = l.addPairs(listOf("A3", "B3", "A4", "B4"))
-        assertTrue(r is PairResult.Rejected && r.message.contains("Nur noch 1"))
-        assertEquals(PairResult.Added(2, 1, 0), l.addPairs(listOf("A3", "B3")))
+        l.addGroups(listOf("A1", "B1", "A2", "B2"))
+        val r = l.addGroups(listOf("A3", "B3", "A4", "B4"))
+        assertTrue(r is GroupResult.Rejected && r.message.contains("Nur noch 1"))
+        assertEquals(GroupResult.Added(2, 1, 0), l.addGroups(listOf("A3", "B3")))
         assertTrue(l.targetReached())
     }
 }

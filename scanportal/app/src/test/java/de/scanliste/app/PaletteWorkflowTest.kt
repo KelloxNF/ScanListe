@@ -37,7 +37,7 @@ class PaletteWorkflowTest {
         val l = ScanList("a", "Palette 4", mutableListOf("Seriennummer", "PON-SN"), withTimestamp = false, genexis = true, target = 40)
         l.rules[0] = ColumnRule(listOf("GNXS"), 12)
         l.expected.add("X")
-        l.addPairs(listOf("GNXS05DFA614", "Z.0225460513"))
+        l.addGroups(listOf("GNXS05DFA614", "Z.0225460513"))
         val t = ListTemplate.of(l, "Genexis-Palette 40")
         assertEquals("Palette", t.baseName)
         val back = TemplateStore.fromJson(JSONArray(TemplateStore.toJson(listOf(t)).toString()))
@@ -55,12 +55,12 @@ class PaletteWorkflowTest {
         val l = ScanList("c", "Palette 1", mutableListOf("SN", "PON"), withTimestamp = false, genexis = true)
         l.closed = true
         assertTrue(l.add("A") is AddResult.Rejected)
-        assertTrue(l.addPairs(listOf("A", "B")) is PairResult.Rejected)
+        assertTrue(l.addGroups(listOf("A", "B")) is GroupResult.Rejected)
         assertEquals(0, l.rows.size)
         val r = ListStore.fromJson(JSONObject(ListStore.toJson(l).toString()))
         assertTrue(r.closed)
         r.closed = false
-        assertTrue(r.addPairs(listOf("A", "B")) is PairResult.Added)
+        assertTrue(r.addGroups(listOf("A", "B")) is GroupResult.Added)
         assertFalse(ListStore.fromJson(JSONObject(ListStore.toJson(ScanList("d", "D", mutableListOf("SN"), false)).toString())).closed)
     }
 
