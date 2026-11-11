@@ -135,7 +135,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
       <h1>Scan-Portal</h1>
       <p class="lead">Wo in der App was passiert, wie es technisch umgesetzt ist und warum es so gebaut wurde. Für Anwender, die genau wissen wollen, was die App tut, und für jeden, der sie später weiterentwickelt.</p>
       <div class="facts">
-        <span>Stand <b>Version 1.40</b> · 25.10.2026</span>
+        <span>Stand <b>Version 1.41</b> · 11.11.2026</span>
         <span>App-Kennung <b class="mono">de.scanportal.app</b></span>
         <span>Android <b>8.0+</b> (minSdk 26, targetSdk 34)</span>
         <span>Komplett <b>offline</b></span>
@@ -155,7 +155,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
         <tbody>
           <tr><td><b>Offline</b></td><td>Keine Internet-Berechtigung, keine Cloud-Sicherung, keine Synchronisation. Daten verlassen das Gerät nur, wenn jemand „Teilen“ oder „Speichern“ wählt.</td><td>Kundendaten (Bestände, Seriennummern) bleiben im Lager; nichts kann unbemerkt abfließen.</td></tr>
           <tr><td><b>Sofort speichern</b></td><td>Jeder Scan, jede Menge, jede Korrektur wird im selben Moment dauerhaft gespeichert. Es gibt keinen Speichern-Knopf.</td><td>Akku leer, App abgestürzt oder versehentlich geschlossen: Es fehlt höchstens der letzte, gerade laufende Schritt.</td></tr>
-          <tr><td><b>Alles oder nichts</b></td><td>Was nicht vollständig passt, wird ganz abgelehnt und nicht teilweise übernommen: ein QR-Code mit einem fehlerhaften Paar, ein Speichervorgang bei vollem Speicher, das Einspielen einer Sicherung.</td><td>Halbe Zustände (ein zerrissenes Paar, eine halb gespeicherte Datei) sind schwerer zu finden und zu reparieren als eine klare Fehlermeldung.</td></tr>
+          <tr><td><b>Alles oder nichts</b></td><td>Was nicht vollständig passt, wird ganz abgelehnt und nicht teilweise übernommen: ein QR-Code mit einer fehlerhaften Zeile, ein Speichervorgang bei vollem Speicher, das Einspielen einer Sicherung.</td><td>Halbe Zustände (eine zerrissene Zeile, eine halb gespeicherte Datei) sind schwerer zu finden und zu reparieren als eine klare Fehlermeldung.</td></tr>
         </tbody>
       </table></div>
 
@@ -213,17 +213,28 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
       <div class="chap-head"><span class="chap-no">Kapitel 2</span><h2>Scannen (Listen)</h2></div>
 
       <article class="feature" id="listen-anlegen" data-title="Listen anlegen">
-        <h3>Listen anlegen <span class="where">scanliste/MainActivity.kt · dialog_new_list.xml</span></h3>
+        <h3>Listen anlegen <span class="where">scanliste/MainActivity.showCreateDialog</span></h3>
         <dl class="wwww">
-          <dt>Wo</dt><dd><p>Startseite → <b>Scannen</b> → runder <b>+</b>-Knopf.</p></dd>
-          <dt>Was</dt><dd><p>Eine Liste hat einen Namen, eine oder mehrere frei benannte Spalten und optional eine Zeitstempel-Spalte. Optional ist der Modus <b>Multidata-QR-Code</b>.</p></dd>
+          <dt>Wo</dt><dd><p>Startseite → <b>Scannen</b> → runder <b>+</b>-Knopf (bei vorhandenen Vorlagen → „Leere Liste …“).</p></dd>
+          <dt>Was</dt><dd><p>Ein Dialog fragt nacheinander ab:</p>
+            <div class="tbl"><table>
+              <thead><tr><th>Feld</th><th>Vorgabe</th><th>Bedeutung</th></tr></thead>
+              <tbody>
+                <tr><td>Name</td><td>„Liste“ + Datum und Uhrzeit</td><td>frei änderbar</td></tr>
+                <tr><td>Spaltenanzahl</td><td>1</td><td>1 bis 10; die Spaltenblöcke darunter passen sich beim Tippen an</td></tr>
+                <tr><td>Name je Spalte</td><td>„Spalte 1“, „Spalte 2“ …</td><td>änderbar; leer = Vorgabe</td></tr>
+                <tr><td>Formatierung je Spalte</td><td>leer</td><td>„beginnt mit“ (mehrere mit Komma) und/oder Länge. Leer = Werte werden so übernommen, wie sie gescannt werden</td></tr>
+                <tr><td>Zeitstempel je Zeile</td><td>aus</td><td>zusätzliche Spalte mit Erfassungszeit</td></tr>
+                <tr><td>Multidata-QR-Code</td><td>aus</td><td>siehe <a href="#multidata">Multidata-QR-Code</a>; nur hier wählbar</td></tr>
+              </tbody>
+            </table></div></dd>
           <dt>Wie</dt><dd><ul>
-            <li>Vorgabe-Name ist „Liste“ mit Datum und Uhrzeit, Vorgabe-Spalte „Seriennummer“.</li>
-            <li>Spalten werden an Komma oder Semikolon getrennt, Leerzeichen entfernt.</li>
-            <li>Mit Multidata-QR-Code werden genau zwei Spalten erzwungen (Vorschlag „Seriennummer, PON-SN“) und die Formatprüfung mit „GNXS“ und „Z.“ vorbelegt.</li>
+            <li>Der Dialog wird im Code gebaut (keine Layout-Datei), weil die Zahl der Spaltenblöcke von der Eingabe abhängt.</li>
+            <li>„Anlegen“ prüft die Spaltenanzahl (1–10) und lässt den Dialog bei ungültiger Zahl offen.</li>
+            <li>Die Formatierung wird über <code>ColumnRule.parse</code> zur Formatprüfung der Spalte; sie ist danach unter ⋮ → Formatprüfung änderbar.</li>
             <li>Die Liste bekommt eine zufällige Kennung (UUID) und wird sofort gespeichert und geöffnet.</li>
           </ul></dd>
-          <dt class="why">Warum</dt><dd><p>Die Vorbelegung bei Multidata sorgt dafür, dass ein QR-Code mit vertauschter Reihenfolge sofort auffällt, statt unbemerkt falsch herum in der Liste zu landen.</p></dd>
+          <dt class="why">Warum</dt><dd><p>Spaltenzahl, Namen und Format gehören an den Anfang: Ein Multidata-QR-Code verteilt seine Werte nach der Spaltenzahl, deshalb darf sich der Modus später nicht mehr umschalten lassen. Die Dublettenprüfung ist bewusst keine Option – sie gilt in jeder Liste.</p></dd>
         </dl>
       </article>
 
@@ -250,10 +261,10 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
           <dt>Wo</dt><dd><p>Automatisch beim Scan · ⋮ „Letzten Scan rückgängig“ (auch Pfeil oben) · Zeile lange drücken → Löschen.</p></dd>
           <dt>Was</dt><dd><ul>
             <li>Ein Wert darf in der ganzen Liste nur einmal vorkommen, über alle Spalten. Bei einem Duplikat springt die Tabelle zur vorhandenen Zeile.</li>
-            <li>Rückgängig nimmt den letzten Scan zurück: einen Einzelwert oder, nach einem Multidata-QR-Code, alle Paare dieses Codes.</li>
+            <li>Rückgängig nimmt den letzten Scan zurück: einen Einzelwert oder, nach einem Multidata-QR-Code, alle Zeilen dieses Codes. Im Prüfmodus nimmt es stattdessen die zuletzt geprüften Werte zurück.</li>
           </ul></dd>
           <dt>Wie</dt><dd><p>Die App merkt sich je Sitzung einen Stapel „was hat der letzte Scan hinzugefügt“ (0 = ein Wert, n = n Zeilen). Ohne gemerkten Scan, etwa nach Neustart oder nach dem Löschen einer Zeile, nimmt sie im Multidata-Modus die letzte ganze Zeile, sonst den letzten Wert. Groß- und Kleinschreibung zählt.</p></dd>
-          <dt class="why">Warum</dt><dd><p>Im Multidata-Modus darf nie ein halbes Paar stehen bleiben; ein halbes Paar würde jeden weiteren QR-Code blockieren. Nach dem Löschen einer Zeile wird der Stapel geleert, weil sich die Zeilennummern verschoben haben.</p></dd>
+          <dt class="why">Warum</dt><dd><p>Im Multidata-Modus darf nie eine halbe Zeile stehen bleiben; sie würde jeden weiteren QR-Code blockieren. Nach dem Löschen einer Zeile wird der Stapel geleert, weil sich die Zeilennummern verschoben haben.</p></dd>
         </dl>
       </article>
 
@@ -272,28 +283,44 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
       </article>
 
       <article class="feature" id="multidata" data-title="Multidata-QR-Code">
-        <h3>Multidata-QR-Code <span class="where">ScanList.addPairs · splitValues</span></h3>
+        <h3>Multidata-QR-Code <span class="where">ScanList.addGroups · splitValues</span></h3>
         <dl class="wwww">
-          <dt>Wo</dt><dd><p>Beim Anlegen per Häkchen oder in einer Liste mit genau 2 Spalten über ⋮ → „Multidata-QR-Code (paarweise)“. Aktiv, wenn oben „Multidata-QR-Code · …“ steht.</p></dd>
-          <dt>Was</dt><dd><p>Ein QR-Code mit mehreren Werten untereinander (z. B. Genexis: Seriennummer und PON-SN im Wechsel) wird paarweise verteilt: 1.+2. Wert → Zeile 1, 3.+4. Wert → Zeile 2 usw. Meldung z. B. „✓ 10 Paare → Zeilen 1–10“.</p></dd>
+          <dt>Wo</dt><dd><p>Nur beim Anlegen einer Liste per Häkchen wählbar. Aktiv, wenn oben „Multidata-QR-Code · …“ steht.</p></dd>
+          <dt>Was</dt><dd><p>Ein QR-Code mit mehreren Werten untereinander füllt ganze Zeilen: je Zeile so viele Werte, wie die Liste Spalten hat, in Spaltenreihenfolge. Bei 3 Spalten: 1.–3. Wert → Zeile 1, 4.–6. Wert → Zeile 2 usw. Meldung z. B. „✓ 10 Zeilen → Zeilen 1–10“. Beispiel Genexis: 2 Spalten (Seriennummer, PON-SN).</p></dd>
           <dt>Wie</dt><dd>
             <p>Der Scan wird an Zeilenumbrüchen zerlegt. Dann prüft die App in dieser Reihenfolge und übernimmt nur, wenn alles passt:</p>
             <div class="tbl"><table>
               <thead><tr><th>Prüfung</th><th>Ergebnis bei Problem</th></tr></thead>
               <tbody>
-                <tr><td>Nur ein einzelner Wert (auch manuelle Eingabe)</td><td>„Kein Multidata-QR-Code …“, nichts übernommen</td></tr>
-                <tr><td>Ungerade Anzahl Werte</td><td>abgelehnt</td></tr>
+                <tr><td>Nur ein einzelner Wert bei 2 oder mehr Spalten (auch manuelle Eingabe)</td><td>„Kein Multidata-QR-Code …“, nichts übernommen. Bei 1 Spalte geht auch ein einzelner Barcode.</td></tr>
+                <tr><td>Anzahl Werte nicht durch die Spaltenzahl teilbar</td><td>„… nicht durch 3 teilbar“, abgelehnt</td></tr>
                 <tr><td>Ein Wert kommt im QR-Code doppelt vor</td><td>abgelehnt</td></tr>
-                <tr><td>Letzte Zeile der Liste nur halb gefüllt</td><td>abgelehnt, Sprung zur Zeile</td></tr>
-                <tr><td>Paar steht schon genau so in der Liste</td><td>übersprungen und gemeldet</td></tr>
-                <tr><td>Ein Wert steht schon mit anderem Partner in der Liste</td><td>ganzer QR-Code abgelehnt, Sprung zur Zeile</td></tr>
-                <tr><td>Formatprüfung, Reihenfolge vertauscht</td><td>„Reihenfolge im QR-Code vertauscht“</td></tr>
+                <tr><td>Letzte Zeile der Liste nur teilweise gefüllt</td><td>abgelehnt, Sprung zur Zeile</td></tr>
+                <tr><td>Zeile steht schon genau so in der Liste</td><td>übersprungen und gemeldet</td></tr>
+                <tr><td>Ein Wert steht schon in einer anderen Zeile (Dublettenprüfung)</td><td>ganzer QR-Code abgelehnt, Sprung zur Zeile</td></tr>
+                <tr><td>Formatierung je Spalte; bei 2 Spalten zusätzlich „Reihenfolge vertauscht“</td><td>abgelehnt mit Hinweis</td></tr>
                 <tr><td>Soll-Liste, Zielmenge</td><td>ganzer QR-Code abgelehnt</td></tr>
               </tbody>
             </table></div>
-            <p>Alle neuen Paare werden in einem einzigen Speichervorgang geschrieben.</p>
+            <p>Alle neuen Zeilen werden in einem einzigen Speichervorgang geschrieben. In Listen ohne Multidata-QR-Code landet ein solcher QR-Code als ein Wert in einer Zelle; die Meldung weist darauf hin, eine neue Liste mit Multidata-QR-Code anzulegen.</p>
           </dd>
-          <dt class="why">Warum</dt><dd><p>Seriennummer und PON-SN gehören zwingend zusammen. Jede teilweise Übernahme könnte ein Paar zerreißen und in der CSV falsche Zuordnungen erzeugen. Deshalb gilt hier strikt „alles oder nichts“. Intern heißt die Einstellung weiterhin <code>genexis</code>, damit ältere Listen und Sicherungen kompatibel bleiben.</p></dd>
+          <dt class="why">Warum</dt><dd><p>Die Werte eines QR-Codes gehören zeilenweise zusammen. Jede teilweise Übernahme könnte eine Zeile zerreißen und in der CSV falsche Zuordnungen erzeugen. Deshalb gilt strikt „alles oder nichts“, und der Modus ist nur beim Anlegen wählbar – ein späteres Umschalten würde die Spaltenzuordnung bestehender Zeilen durcheinanderbringen. Intern heißt die Einstellung weiterhin <code>genexis</code>, damit ältere Listen und Sicherungen kompatibel bleiben.</p></dd>
+        </dl>
+      </article>
+
+      <article class="feature" id="pruefmodus" data-title="Prüfmodus">
+        <h3>Prüfmodus <span class="where">ScanList.check · ListActivity.handleCheck · ListTools.showUnchecked</span></h3>
+        <dl class="wwww">
+          <dt>Wo</dt><dd><p>In jeder bestehenden Liste: Häkchen <b>„Prüfmodus – Scans mit der Liste vergleichen, nicht eintragen“</b> über der Rückmeldeleiste. Dazu im ⋮-Menü „Prüfung: fehlende anzeigen …“ und „Prüfung zurücksetzen …“.</p></dd>
+          <dt>Was</dt><dd><ul>
+            <li>Gescannte Werte werden <b>nicht eingetragen</b>, sondern mit den Werten der Liste verglichen. Einzelne Barcodes und Multidata-QR-Codes gehen beide, in jeder Liste.</li>
+            <li>Ein Treffer markiert die ganze Zeile grün; die Statuszeile zeigt „PRÜFMODUS · Geprüft: x von y Zeilen“.</li>
+            <li>Rückmeldung: grün „✓ Geprüft: Zeile 4 · 12 von 40 geprüft“, orange „Schon geprüft …“, rot „✗ nicht in der Liste: …“ mit Fehlerton. Ist alles geprüft: „ALLES GEPRÜFT“ mit Doppelton.</li>
+            <li>„Prüfung: fehlende anzeigen“ listet die noch nicht gescannten Zeilen und teilt sie als CSV.</li>
+            <li>Prüfen geht auch in abgeschlossenen Listen. Zeilen löschen ist im Prüfmodus gesperrt.</li>
+          </ul></dd>
+          <dt>Wie</dt><dd><p>Die geprüften Werte stehen in einer eigenen Menge <code>checked</code>, die mit der Liste gespeichert wird (JSON-Schlüssel <code>checkMode</code> und <code>checked</code>; fehlen sie, gilt „aus“ und „nichts geprüft“). Eine Zeile gilt als geprüft, sobald einer ihrer Werte gescannt wurde. Rückgängig nimmt im Prüfmodus die Werte des letzten Prüf-Scans zurück. Wird eine Zeile gelöscht oder ein Wert zurückgenommen, fällt er auch aus der Prüfung.</p></dd>
+          <dt class="why">Warum</dt><dd><p>Beim Verladen oder im Wareneingang soll eine fertige Liste abgehakt werden, ohne sie zu verändern. Weil der Prüfstand gespeichert wird, kann man unterbrechen und später weitermachen; das Häkchen bleibt je Liste erhalten.</p></dd>
         </dl>
       </article>
 
@@ -302,7 +329,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
         <dl class="wwww">
           <dt>Wo</dt><dd><p>In der Liste ⋮ → „Formatprüfung …“.</p></dd>
           <dt>Was</dt><dd><p>Je Spalte „beginnt mit“ (mehrere Anfänge mit Komma, z. B. <code>GNXS, GNXT</code>) und eine feste Länge in Zeichen. Leere Felder = keine Prüfung. Groß-/Kleinschreibung spielt beim Anfang keine Rolle.</p></dd>
-          <dt>Wie</dt><dd><p>Vor dem Eintragen wird der Wert gegen die Regel der Zielspalte geprüft. Beim Multidata-QR-Code prüft die App zusätzlich, ob das Paar andersherum passen würde, und meldet dann gezielt „Reihenfolge vertauscht“. Nach dem Speichern der Regeln zählt sie, wie viele schon erfasste Zeilen nicht passen.</p></dd>
+          <dt>Wie</dt><dd><p>Vor dem Eintragen wird der Wert gegen die Regel der Zielspalte geprüft. Beim Multidata-QR-Code mit 2 Spalten prüft die App zusätzlich, ob die Zeile andersherum passen würde, und meldet dann gezielt „Reihenfolge vertauscht“. Nach dem Speichern der Regeln zählt sie, wie viele schon erfasste Zeilen nicht passen.</p></dd>
           <dt class="why">Warum</dt><dd><p>Fängt den häufigsten Scanfehler ab: den falschen Barcode auf dem Etikett (EAN statt Seriennummer, MAC statt PON-SN).</p></dd>
         </dl>
       </article>
@@ -312,7 +339,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
         <dl class="wwww">
           <dt>Wo</dt><dd><p>In der Liste ⋮ → „Zielmenge …“.</p></dd>
           <dt>Was</dt><dd><p>Anzahl Zeilen (Geräte), z. B. 40 je Palette. Statuszeile „Ziel: 37 von 40“. Ist das Ziel erreicht, ertönt ein Doppelton und die Leiste zeigt „ZIEL ERREICHT (40 von 40)“; weitere Scans werden abgelehnt.</p></dd>
-          <dt>Wie</dt><dd><p>Gezählt werden vollständig gefüllte Zeilen. Ein Multidata-QR-Code, dessen Paare nicht mehr alle hineinpassen, wird ganz abgelehnt („Nur noch 1 von 40 frei …“).</p></dd>
+          <dt>Wie</dt><dd><p>Gezählt werden vollständig gefüllte Zeilen. Ein Multidata-QR-Code, dessen Zeilen nicht mehr alle hineinpassen, wird ganz abgelehnt („Nur noch 1 von 40 frei …“).</p></dd>
           <dt class="why">Warum</dt><dd><p>Beim Palettieren fällt eine volle Palette sofort auf, und ein Gerät zu viel landet nicht versehentlich in der falschen Liste.</p></dd>
         </dl>
       </article>
@@ -748,12 +775,12 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
             <tr><td><code>DataWedge</code></td><td>Scanner-Profil</td><td class="num">89</td></tr>
             <tr><td><code>SafeFile</code></td><td>sicheres Schreiben</td><td class="num">29</td></tr>
             <tr><th colspan="3" style="text-transform:none;letter-spacing:0">de/scanliste/app – Scannen</th></tr>
-            <tr><td><code>ListActivity</code></td><td>Liste, Scan-Verarbeitung, Rückmeldung, Menü</td><td class="num">556</td></tr>
-            <tr><td><code>ScanList</code></td><td>Datenmodell und Regeln: Erfassen, Multidata, Prüfungen, Abschluss, Rückgängig</td><td class="num">306</td></tr>
-            <tr><td><code>MainActivity</code></td><td>Listen-Übersicht, Anlegen, Umbenennen, Abschließen, Löschen</td><td class="num">240</td></tr>
-            <tr><td><code>ListTools</code></td><td>Dialoge Formatprüfung, Zielmenge, Soll-Liste, Packliste, Abschließen, Folgepalette, Vorlage, Packlisten-Code</td><td class="num">414</td></tr>
+            <tr><td><code>ListActivity</code></td><td>Liste, Scan-Verarbeitung, Rückmeldung, Menü</td><td class="num">658</td></tr>
+            <tr><td><code>ScanList</code></td><td>Datenmodell und Regeln: Erfassen, Multidata, Prüfungen, Prüfmodus, Abschluss, Rückgängig</td><td class="num">371</td></tr>
+            <tr><td><code>MainActivity</code></td><td>Listen-Übersicht, Dialog „Neue Liste“, Umbenennen, Abschließen, Löschen</td><td class="num">309</td></tr>
+            <tr><td><code>ListTools</code></td><td>Dialoge Formatprüfung, Zielmenge, Soll-Liste, Packliste, Abschließen, Folgepalette, Vorlage, Packlisten-Code, Prüfmodus (fehlende, zurücksetzen)</td><td class="num">465</td></tr>
             <tr><td><code>PackList</code></td><td>Packliste und Sammel-Packliste als PDF mit QR-Seiten, Seitenaufteilung</td><td class="num">270</td></tr>
-            <tr><td><code>ListStore</code></td><td>Speichern/Laden der Listen, zwischengespeicherte Kurzinfos</td><td class="num">191</td></tr>
+            <tr><td><code>ListStore</code></td><td>Speichern/Laden der Listen, zwischengespeicherte Kurzinfos</td><td class="num">197</td></tr>
             <tr><td><code>Csv</code></td><td>CSV-Aufbau und Dateiname</td><td class="num">50</td></tr>
             <tr><td><code>OverviewTools</code></td><td>Übersicht: Vorlagen, Sammelexport, Tagesbericht</td><td class="num">238</td></tr>
             <tr><td><code>ListReports</code></td><td>Sammel-CSV, Tagesbericht (Rechnung, PDF, CSV)</td><td class="num">197</td></tr>
@@ -788,7 +815,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
             <div class="tbl"><table>
               <thead><tr><th>Prüfung</th><th>Umfang</th></tr></thead>
               <tbody>
-                <tr><td>Unit-Tests (81)</td><td>Import mit echter Excel-Datei und Sonderfällen (Formatierungs-Läufe, Lautschrift, Präfixe, erstes Blatt laut Arbeitsmappe), Zähl-Logik inkl. „Speicher voll“, Rückgängig, Nachzählung, Option Bestand 0, Multidata, Formatprüfung, Soll-Liste, Zielmenge, Warnung über andere Listen, Seitenaufteilung der Packliste, Packlisten-QR, Kundenvorschläge, Vorlagen und Namen, Abschließen, Sammel-CSV, Tagesbericht, Fortschritt je Bereich, Format der Zählliste (hoch/quer), Excel-Spaltenbuchstaben, PIN des Sperrmodus inkl. Wartezeit nach Fehlversuchen, vollständiges Speichern/Laden</td></tr>
+                <tr><td>Unit-Tests (89)</td><td>Import mit echter Excel-Datei und Sonderfällen (Formatierungs-Läufe, Lautschrift, Präfixe, erstes Blatt laut Arbeitsmappe), Zähl-Logik inkl. „Speicher voll“, Rückgängig, Nachzählung, Option Bestand 0, Multidata mit 1–3 Spalten, Prüfmodus, Formatprüfung, Soll-Liste, Zielmenge, Warnung über andere Listen, Seitenaufteilung der Packliste, Packlisten-QR, Kundenvorschläge, Vorlagen und Namen, Abschließen, Sammel-CSV, Tagesbericht, Fortschritt je Bereich, Format der Zählliste (hoch/quer), Excel-Spaltenbuchstaben, PIN des Sperrmodus inkl. Wartezeit nach Fehlversuchen, vollständiges Speichern/Laden</td></tr>
                 <tr><td>Emulator-Test</td><td>Durchlauf aller Bildschirme auf Android 10 und 11, hell und dunkel, mit Screenshots und gerenderten PDFs; prüft Scans per echtem Broadcast, die Warnung „steht auch in Liste …“, Packlisten (eine und mehrere Seiten, Sammel-Packliste), Wareneingang per QR-Code, abgeschlossene Liste, Folgepaletten-Angebot, Tagesbericht, Zwischenspeicher der Übersichten (folgen jeder Änderung) und eine Datensicherung mit Einspielen</td></tr>
                 <tr><td>Lint</td><td>Androids Prüfwerkzeug bei jeder Änderung</td></tr>
                 <tr><td>Offline-Prüfung</td><td>Berechtigungen, Sicherung und Debug-Status der fertigen APK</td></tr>
@@ -812,7 +839,9 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
           <tr><td>⚠ Übernommen, aber Achtung: … steht auch in Liste …</td><td>Orange: Wert wurde übernommen, steht aber schon in einer anderen Liste. Prüfen; falls falsch, Rückgängig.</td></tr>
           <tr><td>Liste ist abgeschlossen – nicht übernommen</td><td>⋮ → „Liste wieder öffnen“ oder die richtige Liste öffnen.</td></tr>
           <tr><td>✗ Packlisten-Code nicht lesbar oder leer</td><td>QR-Code der Packliste erneut scannen, ggf. Ausdruck prüfen.</td></tr>
-          <tr><td>✗ Kein Multidata-QR-Code …</td><td>Im Multidata-Modus nur QR-Codes mit mehreren Werten.</td></tr>
+          <tr><td>✗ Kein Multidata-QR-Code …</td><td>Im Multidata-Modus mit 2 oder mehr Spalten nur QR-Codes mit mehreren Werten.</td></tr>
+          <tr><td>… nicht durch 3 teilbar</td><td>Der QR-Code hat nicht für jede Zeile gleich viele Werte wie die Liste Spalten.</td></tr>
+          <tr><td>✗ … nicht in der Liste</td><td>Prüfmodus: Der gescannte Wert steht nicht in dieser Liste.</td></tr>
           <tr><td>Reihenfolge im QR-Code vertauscht</td><td>Paar passt nur andersherum zur Formatprüfung; QR-Code prüfen.</td></tr>
           <tr><td>… passt nicht zu … (beginnt mit …)</td><td>Formatprüfung; richtigen Barcode scannen oder Regel anpassen.</td></tr>
           <tr><td>… steht nicht in der Soll-Liste</td><td>Gerät gehört nicht zum Auftrag.</td></tr>
@@ -836,6 +865,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
       <div class="tbl"><table>
         <thead><tr><th>Version</th><th>Datum</th><th>Wichtigste Änderung</th></tr></thead>
         <tbody>
+          <tr><td class="num">1.41</td><td>11.11.2026</td><td>Neuer Dialog „Neue Liste“ (Spaltenanzahl, „Spalte 1 … n“, optionale Formatierung je Spalte); Multidata-QR-Code für beliebig viele Spalten und nur beim Anlegen wählbar; Prüfmodus zum Abhaken einer Liste per Scan</td></tr>
           <tr><td class="num">1.40</td><td>25.10.2026</td><td>Fehler- und Leistungsprüfung: Excel-Import per SAX (große Dateien ohne Speicherüberlauf), Inventur- und Listen-Übersicht aus zwischengespeicherten Kurzinfos, Zählbildschirm lädt nur bei Änderungen neu, Gesamtübersicht im Hintergrund, Abschließen bei Speicherfehler zurückgesetzt</td></tr>
           <tr><td class="num">1.39</td><td>19.10.2026</td><td>Fehlerprüfung: Zählliste bei sehr vielen Zählbereichen automatisch quer (sonst zu schmale Spalten)</td></tr>
           <tr><td class="num">1.38</td><td>19.10.2026</td><td>Anschreiben entfernt (samt Briefdatum, Kundenanschrift, Geschäftsführer, Fußzeile); neu: Bestandsaufstellung mit Artikelnummer, Bezeichnung und Bestand</td></tr>
@@ -861,7 +891,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
           <tr><td class="num">1.0–1.5</td><td>10.10.2026</td><td>ScanListe und Inventur vereint, Offline-Härtung, Fehlerrunden</td></tr>
         </tbody>
       </table></div>
-      <footer class="end">Scan-Portal · Technisches Handbuch · Stand Version 1.40, 25.10.2026. Die Anwender-Anleitung „Scan-Portal – Dokumentation“ beschreibt die Bedienung Schritt für Schritt.</footer>
+      <footer class="end">Scan-Portal · Technisches Handbuch · Stand Version 1.41, 11.11.2026. Die Anwender-Anleitung „Scan-Portal – Dokumentation“ beschreibt die Bedienung Schritt für Schritt.</footer>
     </section>
   </main>
 </div>

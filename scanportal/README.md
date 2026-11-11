@@ -1,7 +1,7 @@
 # Scan-Portal – Listen scannen und Inventur in einer App für das Zebra TC22
 
 Beim Öffnen zeigt die App zwei Kacheln:
-- **Scannen** – Listen mit dem Scanner füllen (ohne Duplikate), als CSV exportieren; mit **Multidata-QR-Code** für QR-Codes mit mehreren Werten (z. B. Genexis: Seriennummer/PON-SN-Paare).
+- **Scannen** – Listen mit dem Scanner füllen (ohne Duplikate), als CSV exportieren; mit **Multidata-QR-Code** für QR-Codes mit mehreren Werten je Zeile (z. B. Genexis: Seriennummer/PON-SN) und **Prüfmodus** zum Abhaken einer Liste per Scan.
 - **Inventur** – Jahresinventur je Kunde: Systembestand importieren, zählen, Bestandsaufstellung und Zählliste als PDF, Ergebnis als CSV.
 
 Die App läuft komplett offline (keine Internet-Berechtigung, keine Cloud-Sicherung). Die ausführliche
@@ -19,10 +19,17 @@ Jede Version ist mit demselben Schlüssel (`app/scanportal.keystore`) signiert. 
 - Doppelte Werte werden abgewiesen (Fehlerton, Sprung zur Zeile).
 - Steht ein Wert schon in einer **anderen** Liste, wird er übernommen, aber orange gewarnt
   („steht auch in Liste ‚Palette 3‘ (Zeile 12, 14.10.)“).
-- **Multidata-QR-Code** (beim Anlegen oder ⋮ in einer Liste mit genau 2 Spalten): Ein QR-Code mit mehreren
-  Werten wird paarweise auf Zeilen verteilt (1.+2. Wert → Zeile 1 usw.). Alles oder nichts bei ungerader
-  Anzahl, halbem Paar oder anderem Partner; einzelne Barcodes werden abgelehnt; bereits erfasste Paare
-  übersprungen. „Rückgängig“ nimmt immer ganze Zeilen zurück.
+- **Neue Liste:** Name, Spaltenanzahl (1–10), Spaltennamen (Vorgabe „Spalte 1 … n“, änderbar), optional
+  eine Formatierung je Spalte („beginnt mit“, Länge – leer = Werte so übernehmen), Zeitstempel, Multidata-QR-Code.
+  Die Dublettenprüfung gilt immer.
+- **Multidata-QR-Code** (nur beim Anlegen wählbar): Ein QR-Code mit mehreren Werten füllt ganze Zeilen,
+  je so viele Werte wie Spalten (z. B. Genexis: 2 Spalten Seriennummer/PON-SN). Alles oder nichts, wenn die
+  Anzahl nicht durch die Spaltenzahl teilbar ist, eine Zeile halb wäre oder ein Wert schon in einer anderen Zeile
+  steht; bereits erfasste Zeilen werden übersprungen. Bei 2+ Spalten werden einzelne Barcodes abgelehnt.
+  „Rückgängig“ nimmt immer ganze Zeilen zurück.
+- **Prüfmodus** (Häkchen in jeder Liste): Scans werden nicht eingetragen, sondern mit der Liste verglichen –
+  Einzelwerte und Multidata-QR-Codes. Geprüfte Zeilen werden grün, Fortschritt „Geprüft: x von y Zeilen“;
+  ⋮ → „Prüfung: fehlende anzeigen“ (auch als CSV) und „Prüfung zurücksetzen“. Der Prüfstand wird gespeichert.
 - **Packliste (PDF)** (⋮ in der Liste): A4-Blatt zum Beilegen zur Palette mit Bezeichnung, Kunde, Datum,
   Anzahl, Bemerkung, allen Werten, Seitenzahlen und Unterschriftslinien „Gepackt von / Geprüft von“,
   dazu eine Seite mit QR-Codes zum Einlesen beim Empfänger. Der Kunde lässt sich aus Vorschlägen wählen
