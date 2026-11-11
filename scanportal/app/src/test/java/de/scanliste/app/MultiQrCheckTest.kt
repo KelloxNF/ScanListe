@@ -9,7 +9,7 @@ import org.junit.Test
 class MultiQrCheckTest {
 
     private fun list(n: Int, genexis: Boolean = true) =
-        ScanList("t", "Test", MutableList(n) { "Spalte ${it + 1}" }, genexis = genexis)
+        ScanList("t", "Test", MutableList(n) { "Spalte ${it + 1}" }, withTimestamp = false, genexis = genexis)
 
     @Test fun threeColumnsFillWholeRows() {
         val l = list(3)
