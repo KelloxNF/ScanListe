@@ -49,7 +49,8 @@ Jede Version ist mit demselben Schlüssel (`app/scanportal.keystore`) signiert. 
    Stand je Zählbereich; Suche, Filterleiste
    über ⋮. Kachel antippen → Artikel-Bildschirm: Bereich wählen, scannen (nur bei geöffnetem Artikel),
    Menge eingeben, feste Menge je Scan, Werkzeuge (Bestand stimmt, Mengen korrigieren, geschätzt,
-   Bemerkung, umbenennen, löschen). Unbekannte Barcodes werden je Kunde zugeordnet.
+   Bemerkung, Soll-Menge ändern, umbenennen, löschen). Ein von Hand geändertes Soll wird mit dem Wert
+   laut Import als Bemerkung in Zählliste, CSV und Ergebnis vermerkt. Unbekannte Barcodes werden je Kunde zugeordnet.
 3. **Ergebnis & Dokumente**: Bestandsaufstellung (PDF: Artikelnummer, Bezeichnung, Bestand), Zählliste (PDF, A4 hoch), Ergebnis (CSV);
    optional auch Artikel mit Bestand 0. Teilen oder auf dem Gerät speichern, dann abschließen.
 

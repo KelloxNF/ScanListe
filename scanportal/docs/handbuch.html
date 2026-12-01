@@ -135,7 +135,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
       <h1>Scan-Portal</h1>
       <p class="lead">Wo in der App was passiert, wie es technisch umgesetzt ist und warum es so gebaut wurde. Für Anwender, die genau wissen wollen, was die App tut, und für jeden, der sie später weiterentwickelt.</p>
       <div class="facts">
-        <span>Stand <b>Version 1.41</b> · 11.11.2026</span>
+        <span>Stand <b>Version 1.42</b> · 01.12.2026</span>
         <span>App-Kennung <b class="mono">de.scanportal.app</b></span>
         <span>Android <b>8.0+</b> (minSdk 26, targetSdk 34)</span>
         <span>Komplett <b>offline</b></span>
@@ -588,13 +588,14 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
                 <tr><td>Mengen je Bereich korrigieren</td><td>Setzt Mengen auf feste Werte (leer = nicht gezählt); ungültige Zahl wird gemeldet.</td></tr>
                 <tr><td>Menge geschätzt</td><td>Markierung an/aus, Kachel gelb.</td></tr>
                 <tr><td>Bemerkung</td><td>Erscheint in Zählliste, CSV und Ergebnis.</td></tr>
+                <tr><td>Soll-Menge ändern</td><td>Systembestand des Artikels von Hand ändern (0 oder mehr), z. B. wenn der Import falsch war. Geht in jeder bestehenden Inventur; eine abgeschlossene wird dabei wieder geöffnet. Das Soll laut Import wird vermerkt und erscheint als Bemerkung „Soll von Hand geändert (Import: 10)“ in Zählliste, CSV und Ergebnis. Bei Blindzählung ausgeblendet.</td></tr>
                 <tr><td>Bezeichnung umbenennen</td><td>Nur der Name; wird für den Kunden gemerkt.</td></tr>
                 <tr><td>Artikel löschen</td><td>Aus dieser Inventur entfernen; kommt beim nächsten Import wieder.</td></tr>
               </tbody>
             </table></div>
           </dd>
           <dt>Wie</dt><dd><p>Die Zähl-Logik liegt in <code>CountSession</code>, getrennt von der Oberfläche. Jede Änderung wird sofort gespeichert; schlägt das fehl, wird sie im Speicher zurückgenommen (Rollback), die Leiste meldet „Nicht gespeichert – ist der Gerätespeicher voll?“.</p></dd>
-          <dt class="why">Warum</dt><dd><p>Die Trennung macht die Zähl-Logik mit automatischen Tests prüfbar, auch für den Fall „Speicher voll“.</p></dd>
+          <dt class="why">Warum</dt><dd><p>Die Trennung macht die Zähl-Logik mit automatischen Tests prüfbar, auch für den Fall „Speicher voll“. Das geänderte Soll wird mit dem Import-Wert vermerkt (JSON-Schlüssel <code>sollChanges</code>), damit nachvollziehbar bleibt, dass der Systembestand nicht unverändert übernommen wurde. Wird wieder der Import-Wert eingetragen, entfällt der Vermerk; ein neuer Import ersetzt alle Handänderungen.</p></dd>
         </dl>
       </article>
 
@@ -791,16 +792,16 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
             <tr><th colspan="3" style="text-transform:none;letter-spacing:0">de/inventur/app – Inventur</th></tr>
             <tr><td><code>Documents</code></td><td>Bestandsaufstellung, Zählliste (PDF), Ergebnis-CSV</td><td class="num">339</td></tr>
             <tr><td><code>CountActivity</code></td><td>verbindet Zähl-Teile, Scan-Routing, Menü</td><td class="num">297</td></tr>
-            <tr><td><code>Store</code></td><td>Speichern/Laden, Kurzinfos und Kunden (zwischengespeichert), Barcode- und Namens-Speicher, Einstellungen</td><td class="num">326</td></tr>
+            <tr><td><code>Store</code></td><td>Speichern/Laden, Kurzinfos und Kunden (zwischengespeichert), Barcode- und Namens-Speicher, Einstellungen</td><td class="num">330</td></tr>
             <tr><td><code>OverviewScreen</code></td><td>Kachel-Übersicht, Fortschritt, Suche, Filter</td><td class="num">287</td></tr>
             <tr><td><code>Import</code></td><td>Excel- (SAX) und CSV-Leser, Spaltenerkennung</td><td class="num">340</td></tr>
             <tr><td><code>EditActivity</code></td><td>Neue Inventur / Kopfdaten</td><td class="num">237</td></tr>
             <tr><td><code>ResultActivity</code></td><td>Ergebnis, Dokumente, Abschluss</td><td class="num">263</td></tr>
-            <tr><td><code>Model</code></td><td>Artikel, Zählungen, Index, Status, Zusammenfassung, Fortschritt je Bereich</td><td class="num">229</td></tr>
-            <tr><td><code>ArticleSheets</code></td><td>Unterfenster: Menge, Korrektur, Umbenennen …</td><td class="num">216</td></tr>
-            <tr><td><code>ArticleScreen</code></td><td>Artikel-Bildschirm</td><td class="num">213</td></tr>
+            <tr><td><code>Model</code></td><td>Artikel, Zählungen, Index, Status, Zusammenfassung, Fortschritt je Bereich, Soll-Änderungen</td><td class="num">252</td></tr>
+            <tr><td><code>ArticleSheets</code></td><td>Unterfenster: Menge, Korrektur, Soll ändern, Umbenennen …</td><td class="num">258</td></tr>
+            <tr><td><code>ArticleScreen</code></td><td>Artikel-Bildschirm</td><td class="num">219</td></tr>
             <tr><td><code>MainActivity</code></td><td>Inventur-Übersicht</td><td class="num">189</td></tr>
-            <tr><td><code>CountSession</code></td><td>Zähl-Logik ohne Oberfläche (testbar)</td><td class="num">175</td></tr>
+            <tr><td><code>CountSession</code></td><td>Zähl-Logik ohne Oberfläche (testbar)</td><td class="num">193</td></tr>
             <tr><td><code>Ui</code></td><td>Bausteine, Farben hell/dunkel</td><td class="num">170</td></tr>
             <tr><td><code>SettingsActivity</code></td><td>Einstellungen</td><td class="num">45</td></tr>
           </tbody>
@@ -815,7 +816,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
             <div class="tbl"><table>
               <thead><tr><th>Prüfung</th><th>Umfang</th></tr></thead>
               <tbody>
-                <tr><td>Unit-Tests (89)</td><td>Import mit echter Excel-Datei und Sonderfällen (Formatierungs-Läufe, Lautschrift, Präfixe, erstes Blatt laut Arbeitsmappe), Zähl-Logik inkl. „Speicher voll“, Rückgängig, Nachzählung, Option Bestand 0, Multidata mit 1–3 Spalten, Prüfmodus, Formatprüfung, Soll-Liste, Zielmenge, Warnung über andere Listen, Seitenaufteilung der Packliste, Packlisten-QR, Kundenvorschläge, Vorlagen und Namen, Abschließen, Sammel-CSV, Tagesbericht, Fortschritt je Bereich, Format der Zählliste (hoch/quer), Excel-Spaltenbuchstaben, PIN des Sperrmodus inkl. Wartezeit nach Fehlversuchen, vollständiges Speichern/Laden</td></tr>
+                <tr><td>Unit-Tests (92)</td><td>Import mit echter Excel-Datei und Sonderfällen (Formatierungs-Läufe, Lautschrift, Präfixe, erstes Blatt laut Arbeitsmappe), Zähl-Logik inkl. „Speicher voll“, Rückgängig, Nachzählung, Soll von Hand ändern, Option Bestand 0, Multidata mit 1–3 Spalten, Prüfmodus, Formatprüfung, Soll-Liste, Zielmenge, Warnung über andere Listen, Seitenaufteilung der Packliste, Packlisten-QR, Kundenvorschläge, Vorlagen und Namen, Abschließen, Sammel-CSV, Tagesbericht, Fortschritt je Bereich, Format der Zählliste (hoch/quer), Excel-Spaltenbuchstaben, PIN des Sperrmodus inkl. Wartezeit nach Fehlversuchen, vollständiges Speichern/Laden</td></tr>
                 <tr><td>Emulator-Test</td><td>Durchlauf aller Bildschirme auf Android 10 und 11, hell und dunkel, mit Screenshots und gerenderten PDFs; prüft Scans per echtem Broadcast, die Warnung „steht auch in Liste …“, Packlisten (eine und mehrere Seiten, Sammel-Packliste), Wareneingang per QR-Code, abgeschlossene Liste, Folgepaletten-Angebot, Tagesbericht, Zwischenspeicher der Übersichten (folgen jeder Änderung) und eine Datensicherung mit Einspielen</td></tr>
                 <tr><td>Lint</td><td>Androids Prüfwerkzeug bei jeder Änderung</td></tr>
                 <tr><td>Offline-Prüfung</td><td>Berechtigungen, Sicherung und Debug-Status der fertigen APK</td></tr>
@@ -865,6 +866,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
       <div class="tbl"><table>
         <thead><tr><th>Version</th><th>Datum</th><th>Wichtigste Änderung</th></tr></thead>
         <tbody>
+          <tr><td class="num">1.42</td><td>01.12.2026</td><td>Soll-Menge je Artikel von Hand ändern, auch in bestehenden Inventuren; Vermerk mit Soll laut Import in den Dokumenten</td></tr>
           <tr><td class="num">1.41</td><td>11.11.2026</td><td>Neuer Dialog „Neue Liste“ (Spaltenanzahl, „Spalte 1 … n“, optionale Formatierung je Spalte); Multidata-QR-Code für beliebig viele Spalten und nur beim Anlegen wählbar; Prüfmodus zum Abhaken einer Liste per Scan</td></tr>
           <tr><td class="num">1.40</td><td>25.10.2026</td><td>Fehler- und Leistungsprüfung: Excel-Import per SAX (große Dateien ohne Speicherüberlauf), Inventur- und Listen-Übersicht aus zwischengespeicherten Kurzinfos, Zählbildschirm lädt nur bei Änderungen neu, Gesamtübersicht im Hintergrund, Abschließen bei Speicherfehler zurückgesetzt</td></tr>
           <tr><td class="num">1.39</td><td>19.10.2026</td><td>Fehlerprüfung: Zählliste bei sehr vielen Zählbereichen automatisch quer (sonst zu schmale Spalten)</td></tr>
@@ -891,7 +893,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
           <tr><td class="num">1.0–1.5</td><td>10.10.2026</td><td>ScanListe und Inventur vereint, Offline-Härtung, Fehlerrunden</td></tr>
         </tbody>
       </table></div>
-      <footer class="end">Scan-Portal · Technisches Handbuch · Stand Version 1.41, 11.11.2026. Die Anwender-Anleitung „Scan-Portal – Dokumentation“ beschreibt die Bedienung Schritt für Schritt.</footer>
+      <footer class="end">Scan-Portal · Technisches Handbuch · Stand Version 1.42, 01.12.2026. Die Anwender-Anleitung „Scan-Portal – Dokumentation“ beschreibt die Bedienung Schritt für Schritt.</footer>
     </section>
   </main>
 </div>
