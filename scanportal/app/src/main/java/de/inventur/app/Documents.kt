@@ -261,7 +261,7 @@ object Documents {
             if (i > 0) pdf.y += 12f
             c().drawText(l, m, pdf.y, sumPaint)
         }
-        val notes = rows.mapNotNull { a -> inv.notes[a.sku]?.takeIf { it.isNotBlank() }?.let { "${a.name}: $it" } }
+        val notes = rows.mapNotNull { a -> inv.docNote(a.sku).takeIf { it.isNotBlank() }?.let { "${a.name}: $it" } }
         if (notes.isNotEmpty()) {
             pdf.y += 16f
             c().drawText("Bemerkungen:", m, pdf.y, paint(9f, bold = true))
@@ -310,7 +310,7 @@ object CsvExport {
             val ist = inv.counted(a.sku)
             val r = mutableListOf(inv.customer.name, Dates.display(inv.stichtag), a.sku, a.name, a.soll.toString(), a.technik.toString())
             zones.forEach { z -> r.add(inv.zoneQty(a.sku, z)?.toString() ?: "") }
-            r += listOf(ist?.toString() ?: "", ist?.let { (it - a.soll).toString() } ?: "", inv.docStatus(a), inv.notes[a.sku] ?: "")
+            r += listOf(ist?.toString() ?: "", ist?.let { (it - a.soll).toString() } ?: "", inv.docStatus(a), inv.docNote(a.sku))
             if (recount) r += inv.firstCounts[a.sku]?.toString() ?: ""
             sb.line(r)
         }

@@ -74,6 +74,8 @@ class Inventory(
     var includeZero: Boolean = false,
     /** Nachzählung: die erste gezählte Gesamtmenge je Artikel, bevor neu gezählt wurde. */
     val firstCounts: MutableMap<String, Int> = mutableMapOf(),
+    /** Von Hand geänderte Soll-Mengen: Artikelnummer → Soll laut Import (vor der ersten Änderung). */
+    val sollChanges: MutableMap<String, Int> = mutableMapOf(),
 ) {
     fun article(sku: String): Article? = articles.firstOrNull { it.sku == sku }
 
@@ -198,8 +200,29 @@ class Inventory(
         estimated.remove(sku)
         notes.remove(sku)
         firstCounts.remove(sku)
+        sollChanges.remove(sku)
         index = null
     }
+
+    /**
+     * Ändert die Soll-Menge (Systembestand) eines Artikels von Hand. Das Soll laut Import wird beim ersten
+     * Ändern festgehalten; wird wieder genau dieser Wert eingetragen, entfällt der Vermerk.
+     */
+    fun setSoll(sku: String, soll: Int) {
+        val i = articles.indexOfFirst { it.sku == sku }
+        if (i < 0) return
+        val old = articles[i].soll
+        if (old == soll) return
+        val original = sollChanges[sku] ?: old
+        articles[i] = articles[i].copy(soll = soll)
+        if (soll == original) sollChanges.remove(sku) else sollChanges[sku] = original
+    }
+
+    /** Bemerkung für Dokumente: eigene Bemerkung und ggf. Hinweis auf ein von Hand geändertes Soll. */
+    fun docNote(sku: String): String = listOfNotNull(
+        notes[sku]?.takeIf { it.isNotBlank() },
+        sollChanges[sku]?.let { "Soll von Hand geändert (Import: $it)" },
+    ).joinToString(" · ")
 
     /** Ändert nur die Bezeichnung eines Artikels, die Artikelnummer bleibt. */
     fun rename(sku: String, newName: String) {

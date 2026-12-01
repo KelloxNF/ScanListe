@@ -121,6 +121,24 @@ class CountSession(
         return persist()
     }
 
+    /**
+     * Soll-Menge von Hand ändern. Das Ergebnis ändert sich dadurch, deshalb wird eine abgeschlossene
+     * Inventur wieder geöffnet. Bei Speicherfehler bleibt alles wie vorher.
+     */
+    fun setSoll(sku: String, soll: Int): Boolean {
+        val a = inv.article(sku) ?: return false
+        if (a.soll == soll) return true
+        val prevChange = inv.sollChanges[sku]
+        val prevClosed = inv.closed
+        inv.setSoll(sku, soll)
+        inv.closed = false
+        if (persist()) return true
+        inv.setSoll(sku, a.soll)
+        if (prevChange == null) inv.sollChanges.remove(sku) else inv.sollChanges[sku] = prevChange
+        inv.closed = prevClosed
+        return false
+    }
+
     fun rename(sku: String, name: String): Boolean {
         inv.rename(sku, name)
         return persist()

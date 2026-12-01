@@ -162,6 +162,48 @@ class ArticleSheets(private val host: CountActivity) {
         }
     }
 
+    /** Soll-Menge (Systembestand) von Hand ändern, z. B. wenn der Import falsch war. */
+    fun soll() {
+        with(host) {
+            val a = cur ?: return
+            val original = inv.sollChanges[a.sku]
+            val box = vbox()
+            val f = input("Soll-Menge", number = true, value = a.soll.toString())
+            val err = text("", 13f, color = Colors.badEdge).apply { visibility = View.GONE }
+            box.addView(f); box.addView(err)
+            box.addView(text(
+                (if (original != null) "Soll laut Import: $original. " else "") +
+                    "Die Änderung erscheint als Bemerkung in Bestandsaufstellung, Zählliste und CSV. " +
+                    "Ein neuer Import des Systembestands ersetzt sie." +
+                    if (inv.closed) " Die abgeschlossene Inventur wird dabei wieder geöffnet." else "",
+                13f, color = Colors.appSub,
+            ).apply { setPadding(0, dp(6), 0, 0) })
+            val ok = {
+                val v = f.text.toString().trim().toIntOrNull()
+                when {
+                    v == null || v < 0 -> { err.text = "Menge 0 oder größer eingeben"; err.visibility = View.VISIBLE; false }
+                    v == a.soll -> true
+                    else -> {
+                        if (session.setSoll(a.sku, v)) {
+                            cur = inv.article(a.sku)
+                            screen.say("✓ Soll geändert: ${a.soll} → $v", Colors.barOk)
+                        } else saveFailed()
+                        screen.render()
+                        true
+                    }
+                }
+            }
+            val d = open("Soll-Menge ändern", "${a.name} (${a.sku})", box, "Speichern", onOk = ok)
+            f.imeOptions = EditorInfo.IME_ACTION_DONE
+            f.setOnEditorActionListener { _, _, event ->
+                if ((event == null || event.action == KeyEvent.ACTION_DOWN) && d.isShowing && ok()) d.dismiss()
+                true
+            }
+            f.selectAll()
+            f.requestFocus()
+        }
+    }
+
     fun rename() {
         with(host) {
             val a = cur ?: return

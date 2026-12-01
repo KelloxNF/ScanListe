@@ -212,7 +212,11 @@ class EditActivity : AppCompatActivity() {
         target.timeFrom = timeFrom.text.toString().trim()
         target.timeTo = timeTo.text.toString().trim()
         target.blind = blind.isChecked
-        imported?.let { target.articles.clear(); target.articles.addAll(NameStore.apply(this, name, it)) }
+        imported?.let {
+            target.articles.clear()
+            target.articles.addAll(NameStore.apply(this, name, it))
+            target.sollChanges.clear()   // neuer Import = neues Soll, alte Handänderungen gelten nicht mehr
+        }
         try {
             InventoryStore.save(this, target)
         } catch (e: Exception) {

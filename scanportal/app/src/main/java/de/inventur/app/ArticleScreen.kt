@@ -42,6 +42,8 @@ class ArticleScreen(private val host: CountActivity) {
     private lateinit var tSollVal: TextView
     private lateinit var tEstVal: TextView
     private lateinit var tNoteVal: TextView
+    private lateinit var tSollEdit: LinearLayout
+    private lateinit var tSollEditVal: TextView
 
     val view: ScrollView = build()
 
@@ -149,6 +151,7 @@ class ArticleScreen(private val host: CountActivity) {
         tool("Mengen je Bereich korrigieren") { sheets.zones() }.second.text = "›"
         tEstVal = tool("Menge geschätzt") { host.toggleEstimated() }.second
         tNoteVal = tool("Bemerkung") { sheets.note() }.second
+        tool("Soll-Menge ändern") { sheets.soll() }.let { tSollEdit = it.first; tSollEditVal = it.second }
         tool("Bezeichnung umbenennen") { sheets.rename() }.second.text = "›"
         tool("Artikel löschen", danger = true) { sheets.delete() }
         gap(tools, 6)
@@ -204,6 +207,9 @@ class ArticleScreen(private val host: CountActivity) {
         tSollVal.text = "${a.soll} in „${session.zone}“"
         tEstVal.text = if (a.sku in inv.estimated) "An" else "Aus"
         tNoteVal.text = inv.notes[a.sku]?.takeIf { it.isNotBlank() } ?: "Keine"
+        // Bei Blindzählung bleibt das Soll verborgen – dort auch nicht änderbar
+        tSollEdit.visibility = if (inv.blind) View.GONE else View.VISIBLE
+        tSollEditVal.text = a.soll.toString() + (inv.sollChanges[a.sku]?.let { " (Import: $it)" } ?: "")
         host.updateTitle()
     }
 

@@ -250,7 +250,7 @@ class ResultActivity : AppCompatActivity() {
             val ist = inv.counted(a.sku)
             val st = inv.status(a)
             h.name.text = "${a.name}\n${st.label}" + (inv.firstCounts[a.sku]?.let { " · 1. Zählung $it" } ?: "") +
-                (inv.notes[a.sku]?.let { " · $it" } ?: "")
+                (inv.docNote(a.sku).takeIf { it.isNotEmpty() }?.let { " · $it" } ?: "")
             h.soll.text = a.soll.toString()
             h.ist.text = ist?.toString() ?: "–"
             val d = ist?.minus(a.soll)

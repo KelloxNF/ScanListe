@@ -160,4 +160,41 @@ class CountSessionTest {
         s.add("A", 10)
         assertEquals(emptyList<String>(), s.startRecount())
     }
+
+    @Test fun sollCanBeChangedAndIsNoted() {
+        val s = session(a, b)
+        assertTrue(s.add("A", 8))
+        assertEquals(Status.DIFFERENZ, s.inv.status(s.inv.article("A")!!))
+        s.inv.closed = true
+        assertTrue(s.setSoll("A", 8))
+        assertEquals(8, s.inv.article("A")!!.soll)
+        assertEquals(Status.STIMMT, s.inv.status(s.inv.article("A")!!))
+        assertFalse(s.inv.closed)                       // Ergebnis geändert → wieder offen
+        assertEquals(10, s.inv.sollChanges["A"])        // Soll laut Import bleibt vermerkt
+        assertTrue(s.inv.docNote("A").contains("Import: 10"))
+        assertTrue(s.setSoll("A", 7))
+        assertEquals(10, s.inv.sollChanges["A"])        // weiterhin das ursprüngliche Soll
+        assertTrue(s.setSoll("A", 10))
+        assertNull(s.inv.sollChanges["A"])              // zurück auf Import → kein Vermerk
+        assertEquals("", s.inv.docNote("A"))
+    }
+
+    @Test fun sollChangeRollsBackWhenStorageFull() {
+        val s = session(a)
+        full = true
+        assertFalse(s.setSoll("A", 3))
+        assertEquals(10, s.inv.article("A")!!.soll)
+        assertTrue(s.inv.sollChanges.isEmpty())
+        assertTrue(s.inv.closed)
+    }
+
+    @Test fun sollChangeSurvivesSaving() {
+        val s = session(a)
+        s.inv.notes["A"] = "Karton beschädigt"
+        assertTrue(s.setSoll("A", 4))
+        val r = InventoryStore.fromJson(org.json.JSONObject(InventoryStore.toJson(s.inv).toString()))
+        assertEquals(4, r.article("A")!!.soll)
+        assertEquals(10, r.sollChanges["A"])
+        assertEquals("Karton beschädigt · Soll von Hand geändert (Import: 10)", r.docNote("A"))
+    }
 }

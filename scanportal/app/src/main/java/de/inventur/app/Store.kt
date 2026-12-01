@@ -109,6 +109,7 @@ object InventoryStore {
         put("closed", inv.closed)
         put("includeZero", inv.includeZero)
         if (inv.firstCounts.isNotEmpty()) put("firstCounts", JSONObject(inv.firstCounts as Map<*, *>))
+        if (inv.sollChanges.isNotEmpty()) put("sollChanges", JSONObject(inv.sollChanges as Map<*, *>))
         put("created", inv.created)
         put("updated", inv.updated)
         put("articles", JSONArray().apply {
@@ -163,6 +164,9 @@ object InventoryStore {
             includeZero = o.optBoolean("includeZero"),
             firstCounts = mutableMapOf<String, Int>().apply {
                 o.optJSONObject("firstCounts")?.let { f -> f.keys().forEach { k -> put(k, f.optInt(k)) } }
+            },
+            sollChanges = mutableMapOf<String, Int>().apply {
+                o.optJSONObject("sollChanges")?.let { f -> f.keys().forEach { k -> put(k, f.optInt(k)) } }
             },
         )
     }
