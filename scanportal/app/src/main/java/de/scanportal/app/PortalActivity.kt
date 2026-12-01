@@ -21,10 +21,10 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 
-/** Startbildschirm des Scan-Portals: zwei Kacheln für ScanListe und Inventur. */
+/** Startbildschirm des Scan-Portals: Kacheln für ScanListe, Inventur und Lager. */
 class PortalActivity : AppCompatActivity() {
     /** Scans auf diesem Bildschirm landen nirgends – darauf deutlich hinweisen. */
-    private val scanHint = de.scanportal.app.ScanHint(this) { "Scan nicht gespeichert – bitte zuerst „Scannen“ oder „Inventur“ öffnen" }
+    private val scanHint = de.scanportal.app.ScanHint(this) { "Scan nicht gespeichert – bitte zuerst „Scannen“, „Inventur“ oder „Lager“ öffnen" }
 
     override fun onPause() {
         super.onPause()
@@ -52,6 +52,12 @@ class PortalActivity : AppCompatActivity() {
                 "Inventur", "Jahresinventur je Kunde zählen, Bestandsaufstellung und Zählliste erstellen",
                 R.drawable.ic_tile_inventur, Color.rgb(31, 56, 100),
             ) { startActivity(Intent(this, de.inventur.app.MainActivity::class.java)) },
+        )
+        root.addView(
+            tile(
+                "Lager", "Palette scannen, Lagerplatz eingeben, per Gmail melden",
+                R.drawable.ic_tile_lager, Color.rgb(46, 107, 79),
+            ) { startActivity(Intent(this, de.lager.app.LagerActivity::class.java)) },
         )
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
         root.addView(TextView(this).apply {
@@ -101,7 +107,7 @@ class PortalActivity : AppCompatActivity() {
     private fun createBackup() {
         AlertDialog.Builder(this)
             .setTitle("Datensicherung erstellen")
-            .setMessage("Alle Listen, Inventuren, Barcode-Zuordnungen, eigenen Bezeichnungen und Einstellungen in eine Datei. Diese z. B. per USB auf den PC kopieren.")
+            .setMessage("Alle Listen, Inventuren, den Lager-Verlauf, Barcode-Zuordnungen, eigenen Bezeichnungen und Einstellungen in eine Datei. Diese z. B. per USB auf den PC kopieren.")
             .setPositiveButton("Auf dem Gerät speichern …") { _, _ -> saveBackup.launch(backupName()) }
             .setNeutralButton("Teilen …") { _, _ ->
                 background({ Share.prepare(this, backupName()) { Backup.write(this, it) } }) { r ->
@@ -159,7 +165,7 @@ class PortalActivity : AppCompatActivity() {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(20), dp(20), dp(20), dp(20))
+            setPadding(dp(16), dp(12), dp(16), dp(12))
             background = GradientDrawable().apply {
                 cornerRadius = dp(20).toFloat()
                 setColor(color)
@@ -174,18 +180,18 @@ class PortalActivity : AppCompatActivity() {
             contentDescription = title
             setOnClickListener { onClick() }
 
-            addView(ImageView(context).apply { setImageResource(icon) }, LinearLayout.LayoutParams(dp(88), dp(88)))
+            addView(ImageView(context).apply { setImageResource(icon) }, LinearLayout.LayoutParams(dp(64), dp(64)))
             addView(TextView(context).apply {
                 text = title
-                textSize = 32f
+                textSize = 28f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
-                setPadding(0, dp(10), 0, dp(4))
+                setPadding(0, dp(6), 0, dp(2))
             })
             addView(TextView(context).apply {
                 text = subtitle
-                textSize = 15f
+                textSize = 14f
                 setTextColor(Color.argb(220, 255, 255, 255))
                 gravity = Gravity.CENTER
             })

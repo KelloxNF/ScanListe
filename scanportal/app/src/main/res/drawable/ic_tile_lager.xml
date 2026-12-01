@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
+    <!-- Regal mit Palette -->
+    <path android:fillColor="#FFFFFF" android:pathData="M8,8h4v50h-4z M52,8h4v50h-4z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M8,26h48v3h-48z M8,46h48v3h-48z" />
+    <path android:fillColor="#F2A900" android:pathData="M16,12h14v14h-14z M33,16h14v10h-14z" />
+    <path android:fillColor="#F2A900" android:pathData="M18,34h28v12h-28z" />
+    <path android:fillColor="#2E6B4F" android:pathData="M30,38h4v8h-4z" />
+</vector>

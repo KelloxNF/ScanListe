@@ -26,7 +26,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.ScanListe">
 
-        <!-- Startbildschirm mit den Kacheln „Scannen“ und „Inventur“ -->
+        <!-- Startbildschirm mit den Kacheln „Scannen“, „Inventur“ und „Lager“ -->
         <activity
             android:name="de.scanportal.app.PortalActivity"
             android:exported="true">
@@ -46,6 +46,14 @@
             android:name="de.scanliste.app.ListActivity"
             android:exported="false"
             android:parentActivityName="de.scanliste.app.MainActivity"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
+
+        <!-- Lager: Palette auf Platz, Mail über die Gmail-App (die App selbst bleibt offline) -->
+        <activity
+            android:name="de.lager.app.LagerActivity"
+            android:exported="false"
+            android:label="Lager"
+            android:parentActivityName="de.scanportal.app.PortalActivity"
             android:windowSoftInputMode="stateHidden|adjustResize" />
 
         <!-- Inventur -->

@@ -10,17 +10,17 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /**
- * Datensicherung ohne Cloud: alle Listen, Inventuren, Barcode-Zuordnungen, eigene Bezeichnungen
+ * Datensicherung ohne Cloud: alle Listen, Inventuren, Lager-Verlauf, Barcode-Zuordnungen, eigene Bezeichnungen
  * und Einstellungen in EINER Zip-Datei, die man z. B. per USB auf den PC kopiert – und wieder einspielen.
  */
 object Backup {
     private const val MARKER = "scanportal-sicherung.json"
     private val DIRS = listOf("lists", "inventuren")
-    private val FILES = listOf("barcodes.json", "namen.json", "vorlagen.json")
+    private val FILES = listOf("barcodes.json", "namen.json", "vorlagen.json", "lager.json")
     private const val PREFS = "settings"
 
     /** Nur diese Namen werden beim Einspielen angenommen – Schutz vor manipulierten Zip-Dateien. */
-    private val allowed = Regex("^(lists/(meta/)?[A-Za-z0-9-]+\\.json|inventuren/[A-Za-z0-9-]+\\.json|barcodes\\.json|namen\\.json|vorlagen\\.json|scanportal-sicherung\\.json)$")
+    private val allowed = Regex("^(lists/(meta/)?[A-Za-z0-9-]+\\.json|inventuren/[A-Za-z0-9-]+\\.json|barcodes\\.json|namen\\.json|vorlagen\\.json|lager\\.json|scanportal-sicherung\\.json)$")
     private const val MAX_BYTES = 300L * 1024 * 1024
 
     /** Inhalt einer Sicherung, für die Rückfrage vor dem Einspielen. */

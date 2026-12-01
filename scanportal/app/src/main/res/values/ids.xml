@@ -5,4 +5,7 @@
     <item name="input_column_count" type="id" />
     <item name="check_timestamp" type="id" />
     <item name="check_genexis" type="id" />
+    <!-- Lager -->
+    <item name="lager_pallet" type="id" />
+    <item name="lager_place" type="id" />
 </resources>

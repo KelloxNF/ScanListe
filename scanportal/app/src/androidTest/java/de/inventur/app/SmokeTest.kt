@@ -110,6 +110,21 @@ class SmokeTest {
 
         // Bildschirme
         ActivityScenario.launch(PortalActivity::class.java).use { shot("0_portal") }
+        // Lager: Packlisten-QR scannen, Platz eintippen (Gmail gibt es im Emulator nicht – nicht senden)
+        de.lager.app.LagerStore.setEmail(ctx, "lager@example.com")
+        de.lager.app.LagerStore.clear(ctx)
+        ActivityScenario.launch(de.lager.app.LagerActivity::class.java).use { sc ->
+            instr.waitForIdleSync(); Thread.sleep(400)
+            val code = de.scanliste.app.PackCode.encode("Palette 7", listOf(listOf("GNXS0001", "Z.0001"), listOf("GNXS0002", "Z.0002"))).first()
+            ctx.sendBroadcast(Intent(DataWedge.SCAN_ACTION).setPackage(ctx.packageName).putExtra(DataWedge.EXTRA_DATA, code))
+            instr.waitForIdleSync(); Thread.sleep(600)
+            sc.onActivity { a ->
+                assertEquals("Palette 7", a.findViewById<android.widget.EditText>(de.scanportal.app.R.id.lager_pallet).text.toString())
+                a.findViewById<android.widget.EditText>(de.scanportal.app.R.id.lager_place).setText("A-03-2")
+            }
+            instr.waitForIdleSync()
+            shot("0e_lager")
+        }
         // Sperrmodus: Einstell-Dialog (nicht einschalten – das Anheften würde den Testlauf blockieren)
         ActivityScenario.launch(PortalActivity::class.java).use { sc ->
             sc.onActivity { de.scanportal.app.Kiosk.showSettings(it) }
