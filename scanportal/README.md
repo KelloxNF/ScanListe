@@ -1,8 +1,9 @@
 # Scan-Portal – Listen scannen und Inventur in einer App für das Zebra TC22
 
-Beim Öffnen zeigt die App zwei Kacheln:
+Beim Öffnen zeigt die App drei Kacheln:
 - **Scannen** – Listen mit dem Scanner füllen (ohne Duplikate), als CSV exportieren; mit **Multidata-QR-Code** für QR-Codes mit mehreren Werten je Zeile (z. B. Genexis: Seriennummer/PON-SN) und **Prüfmodus** zum Abhaken einer Liste per Scan.
 - **Inventur** – Jahresinventur je Kunde: Systembestand importieren, zählen, Bestandsaufstellung und Zählliste als PDF, Ergebnis als CSV.
+- **Lager** – Palette per QR-Code scannen, Lagerplatz eintippen und die fertige Mail an die eingestellte Adresse an die Gmail-App übergeben.
 
 Die App läuft komplett offline (keine Internet-Berechtigung, keine Cloud-Sicherung). Die ausführliche
 Bedienungsanleitung für Anwender liegt als separates Dokument „Scan-Portal – Dokumentation“ vor.
@@ -53,6 +54,14 @@ Jede Version ist mit demselben Schlüssel (`app/scanportal.keystore`) signiert. 
    laut Import als Bemerkung in Zählliste, CSV und Ergebnis vermerkt. Unbekannte Barcodes werden je Kunde zugeordnet.
 3. **Ergebnis & Dokumente**: Bestandsaufstellung (PDF: Artikelnummer, Bezeichnung, Bestand), Zählliste (PDF, A4 hoch), Ergebnis (CSV);
    optional auch Artikel mit Bestand 0. Teilen oder auf dem Gerät speichern, dann abschließen.
+
+## Lager
+1. QR-Code der Palette scannen (Packlisten-QR: Bezeichnung und alle Geräte kommen in die Mail; sonst der Inhalt des Codes).
+2. Lagerplatz von Hand eingeben (Vorschläge aus den zuletzt benutzten Plätzen), Enter oder „Per Gmail senden“.
+3. Gmail öffnet sich mit Empfänger, Betreff „Einlagerung: … → Platz …“ und Text – dort auf **Senden** tippen.
+   Die App selbst hat keinen Internetzugriff; Android erlaubt kein Senden ohne Antippen.
+- Empfänger-Adresse: Lager ⋮ → „Empfänger-Adresse …“ (im Sperrmodus mit PIN), wird beim ersten Senden abgefragt.
+- Verlauf der letzten Einlagerungen (antippen = erneut senden), ⋮ → als CSV teilen oder leeren; steckt in der Datensicherung.
 
 ## Sperrmodus
 Startseite ⋮ → „Sperrmodus …“: PIN festlegen, die App wird angeheftet (Android fragt einmal, „Verstanden“).

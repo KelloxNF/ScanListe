@@ -135,7 +135,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
       <h1>Scan-Portal</h1>
       <p class="lead">Wo in der App was passiert, wie es technisch umgesetzt ist und warum es so gebaut wurde. Für Anwender, die genau wissen wollen, was die App tut, und für jeden, der sie später weiterentwickelt.</p>
       <div class="facts">
-        <span>Stand <b>Version 1.42</b> · 01.12.2026</span>
+        <span>Stand <b>Version 1.43</b> · 01.12.2026</span>
         <span>App-Kennung <b class="mono">de.scanportal.app</b></span>
         <span>Android <b>8.0+</b> (minSdk 26, targetSdk 34)</span>
         <span>Komplett <b>offline</b></span>
@@ -153,7 +153,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
       <div class="tbl"><table>
         <thead><tr><th>Prinzip</th><th>Was es bedeutet</th><th>Warum</th></tr></thead>
         <tbody>
-          <tr><td><b>Offline</b></td><td>Keine Internet-Berechtigung, keine Cloud-Sicherung, keine Synchronisation. Daten verlassen das Gerät nur, wenn jemand „Teilen“ oder „Speichern“ wählt.</td><td>Kundendaten (Bestände, Seriennummern) bleiben im Lager; nichts kann unbemerkt abfließen.</td></tr>
+          <tr><td><b>Offline</b></td><td>Keine Internet-Berechtigung, keine Cloud-Sicherung, keine Synchronisation. Daten verlassen das Gerät nur, wenn jemand „Teilen“ oder „Speichern“ wählt oder im Lager eine Mail an Gmail übergibt.</td><td>Kundendaten (Bestände, Seriennummern) bleiben im Lager; nichts kann unbemerkt abfließen.</td></tr>
           <tr><td><b>Sofort speichern</b></td><td>Jeder Scan, jede Menge, jede Korrektur wird im selben Moment dauerhaft gespeichert. Es gibt keinen Speichern-Knopf.</td><td>Akku leer, App abgestürzt oder versehentlich geschlossen: Es fehlt höchstens der letzte, gerade laufende Schritt.</td></tr>
           <tr><td><b>Alles oder nichts</b></td><td>Was nicht vollständig passt, wird ganz abgelehnt und nicht teilweise übernommen: ein QR-Code mit einer fehlerhaften Zeile, ein Speichervorgang bei vollem Speicher, das Einspielen einer Sicherung.</td><td>Halbe Zustände (eine zerrissene Zeile, eine halb gespeicherte Datei) sind schwerer zu finden und zu reparieren als eine klare Fehlermeldung.</td></tr>
         </tbody>
@@ -172,6 +172,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
               <path d="M490 176V196H626V216" marker-end="url(#ah)"/>
               <path d="M580 268V290H374V312" marker-end="url(#ah)"/>
               <path d="M660 268V312" marker-end="url(#ah)"/>
+              <path d="M260 50H10V338H20" marker-end="url(#ah)"/>
             </g>
             <rect class="box" x="260" y="24" width="240" height="52" rx="8"/>
             <text class="t1" x="380" y="46" text-anchor="middle">Startseite</text>
@@ -200,6 +201,9 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
             <rect class="box" x="516" y="312" width="224" height="52" rx="8"/>
             <text class="t1" x="628" y="334" text-anchor="middle">Ergebnis &amp; Dokumente</text>
             <text class="t2" x="628" y="352" text-anchor="middle">PDF · CSV · abschließen</text>
+            <rect class="box hot" x="20" y="312" width="220" height="52" rx="8"/>
+            <text class="t1" x="130" y="334" text-anchor="middle">Lager</text>
+            <text class="t2" x="130" y="352" text-anchor="middle">Palette · Platz · Gmail</text>
             <text class="t2" x="478" y="286" text-anchor="middle">Kachel antippen</text>
             <text class="t2" x="20" y="392">Gelb hinterlegt: Bildschirme, auf denen ein Scan gespeichert wird.</text>
           </svg>
@@ -666,8 +670,48 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
     </section>
 
     <!-- =============================================================== 4 -->
+    <section class="chapter" id="lager" data-title="Lager">
+      <div class="chap-head"><span class="chap-no">Kapitel 4</span><h2>Lager</h2></div>
+      <p>Palette einlagern und melden: QR-Code der Palette scannen, Lagerplatz eintippen, fertige Mail an die eingestellte Adresse.</p>
+
+      <article class="feature" id="einlagern" data-title="Palette einlagern">
+        <h3>Palette einlagern <span class="where">de/lager/app/LagerActivity · LagerMail</span></h3>
+        <dl class="wwww">
+          <dt>Wo</dt><dd><p>Startseite → Kachel <b>Lager</b>.</p></dd>
+          <dt>Was</dt><dd><ol>
+            <li>QR-Code der Palette scannen. Das Feld „Palette“ zeigt den Kurznamen, der Cursor springt zum Lagerplatz.</li>
+            <li>Lagerplatz von Hand eingeben (Vorschläge aus den zuletzt benutzten Plätzen).</li>
+            <li>„Per Gmail senden“ oder Enter: Gmail öffnet sich mit Empfänger, Betreff und Text; dort auf „Senden“ tippen.</li>
+          </ol>
+            <div class="tbl"><table>
+              <thead><tr><th>Gescannt</th><th>Betreff / Mail-Text</th></tr></thead>
+              <tbody>
+                <tr><td>QR-Code der Packliste</td><td>„Einlagerung: Palette 3 → Platz A-03-2“; im Text alle Geräte der Packliste nummeriert, bei mehreren Teilen „Teil 1 von 3“</td></tr>
+                <tr><td>beliebiger QR-/Barcode</td><td>Erste Zeile als Name der Palette; mehrzeilige QR-Codes werden im Text vollständig aufgeführt</td></tr>
+                <tr><td>Von Hand eingetippt</td><td>Der eingetippte Text als Name der Palette</td></tr>
+              </tbody>
+            </table></div>
+            <p>Unten stehen die letzten 30 Einlagerungen; antippen = erneut senden. ⋮ → „Verlauf als CSV teilen“ (Zeit, Palette, Lagerplatz), „Verlauf leeren“ (im Sperrmodus mit PIN).</p>
+          </dd>
+          <dt>Wie</dt><dd><p>Die App baut die Mail und übergibt sie mit <code>ACTION_SENDTO</code> an die Gmail-App (<code>com.google.android.gm</code>); fehlt Gmail, erscheint die Auswahl der Mail-Apps. Erst nach erfolgreicher Übergabe wird die Einlagerung im Verlauf <code>lager.json</code> gespeichert (höchstens 300 Einträge). Im Sperrmodus wird das Anheften für Gmail kurz gelöst, wie beim Teilen.</p></dd>
+          <dt class="why">Warum</dt><dd><p>Das Scan-Portal hat bewusst keine Internet-Berechtigung (siehe <a href="#offline">Offline und Datenschutz</a>). Gesendet wird deshalb von der Gmail-App mit dem dort angemeldeten Konto; Android lässt eine andere App nicht ohne Antippen von „Senden“ verschicken. Der Verlauf hilft, wenn eine Mail nicht rausging: antippen und erneut senden.</p></dd>
+        </dl>
+      </article>
+
+      <article class="feature" id="lager-mail" data-title="Empfänger-Adresse">
+        <h3>Empfänger-Adresse <span class="where">LagerStore · SharedPreferences settings</span></h3>
+        <dl class="wwww">
+          <dt>Wo</dt><dd><p>Lager ⋮ → „Empfänger-Adresse …“; ist noch keine eingestellt, fragt die App beim ersten Senden. Im Sperrmodus nur mit PIN.</p></dd>
+          <dt>Was</dt><dd><p>Eine E-Mail-Adresse, an die jede Einlagerung geht. Oben im Lager-Bildschirm steht „Empfänger: …“.</p></dd>
+          <dt>Wie</dt><dd><p>Gespeichert unter <code>lager_email</code> in den gemeinsamen Einstellungen; die Adresse wird vor dem Speichern auf die Form name@domain.tld geprüft.</p></dd>
+          <dt class="why">Warum</dt><dd><p>Die gemeinsamen Einstellungen stecken in der Datensicherung; nach dem Einspielen auf einem neuen Gerät ist die Adresse sofort da.</p></dd>
+        </dl>
+      </article>
+    </section>
+
+    <!-- =============================================================== 5 -->
     <section class="chapter" id="daten" data-title="Daten und Sicherung">
-      <div class="chap-head"><span class="chap-no">Kapitel 4</span><h2>Daten und Sicherung</h2></div>
+      <div class="chap-head"><span class="chap-no">Kapitel 5</span><h2>Daten und Sicherung</h2></div>
 
       <article class="feature" id="speicherorte" data-title="Speicherorte">
         <h3>Wo die Daten liegen <span class="where">App-Speicher (filesDir)</span></h3>
@@ -683,6 +727,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
                 <tr><td><code>barcodes.json</code></td><td>Barcode-Zuordnungen je Kunde</td></tr>
                 <tr><td><code>namen.json</code></td><td>eigene Bezeichnungen je Kunde</td></tr>
                 <tr><td><code>vorlagen.json</code></td><td>Vorlagen für neue Listen</td></tr>
+                <tr><td><code>lager.json</code></td><td>Verlauf der Einlagerungen (Lager)</td></tr>
                 <tr><td>SharedPreferences <code>settings</code></td><td>Einstellungen</td></tr>
                 <tr><td><code>cache/export/</code></td><td>Dateien zum Teilen, nach einem Tag gelöscht</td></tr>
               </tbody>
@@ -697,7 +742,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
         <h3>Datensicherung <span class="where">scanportal/Backup.kt · PortalActivity</span></h3>
         <dl class="wwww">
           <dt>Wo</dt><dd><p>Startseite ⋮ → „Datensicherung erstellen …“ / „Datensicherung einspielen …“.</p></dd>
-          <dt>Was</dt><dd><p>Eine Zip-Datei <code>ScanPortal_Sicherung_JJJJ-MM-TT_HHMM.zip</code> mit allen Listen, Inventuren, Zuordnungen, Bezeichnungen, Vorlagen und Einstellungen. Einspielen ersetzt alle aktuellen Daten.</p></dd>
+          <dt>Was</dt><dd><p>Eine Zip-Datei <code>ScanPortal_Sicherung_JJJJ-MM-TT_HHMM.zip</code> mit allen Listen, Inventuren, dem Lager-Verlauf, Zuordnungen, Bezeichnungen, Vorlagen und Einstellungen. Einspielen ersetzt alle aktuellen Daten.</p></dd>
           <dt>Wie</dt><dd><ol>
             <li>Sichern und Prüfen laufen im Hintergrund.</li>
             <li>Beim Einspielen wird die Datei zuerst in einen Zwischenordner entpackt und geprüft: Erkennungsdatei vorhanden, nur bekannte Dateinamen, höchstens 300 MB.</li>
@@ -721,7 +766,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
 
     <!-- =============================================================== 5 -->
     <section class="chapter" id="technik" data-title="Technik">
-      <div class="chap-head"><span class="chap-no">Kapitel 5</span><h2>Technik</h2></div>
+      <div class="chap-head"><span class="chap-no">Kapitel 6</span><h2>Technik</h2></div>
 
       <article class="feature" id="datawedge" data-title="Scanner-Profil (DataWedge)">
         <h3>Scanner-Profil (DataWedge) <span class="where">scanportal/DataWedge.kt</span></h3>
@@ -757,6 +802,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
             <li>Android-Cloud-Sicherung und Geräte-Übertragung sind abgeschaltet (<code>allowBackup=false</code>, Regeln schließen alles aus).</li>
             <li>Das Nachladen von Emoji-Schriften über Google-Dienste ist abgeschaltet.</li>
             <li>Klartext-Netzverkehr verboten, App nicht debugbar.</li>
+            <li>„Lager“ sendet nicht selbst: Die fertige Mail wird an die Gmail-App übergeben und erst dort mit „Senden“ verschickt.</li>
           </ul></dd>
           <dt>Wie</dt><dd><p>Jeder Build untersucht die fertige APK: Findet er eine Netzwerk-Berechtigung, eine aktive Sicherung oder einen debugbaren Build, schlägt er fehl, und es gibt keine neue Version.</p></dd>
           <dt class="why">Warum</dt><dd><p>Die Offline-Zusage wird bei jeder Version automatisch belegt, statt nur einmal versprochen.</p></dd>
@@ -769,7 +815,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
           <thead><tr><th>Datei</th><th>Aufgabe</th><th class="num">Zeilen</th></tr></thead>
           <tbody>
             <tr><th colspan="3" style="text-transform:none;letter-spacing:0">de/scanportal/app – gemeinsam</th></tr>
-            <tr><td><code>PortalActivity</code></td><td>Startseite mit Kacheln, Datensicherung, Sperrmodus-Menü</td><td class="num">197</td></tr>
+            <tr><td><code>PortalActivity</code></td><td>Startseite mit drei Kacheln, Datensicherung, Sperrmodus-Menü</td><td class="num">203</td></tr>
             <tr><td><code>Backup</code></td><td>Sichern, Prüfen, Einspielen</td><td class="num">157</td></tr>
             <tr><td><code>Common</code></td><td>Maße, Töne, Scan-Hinweis, Excel-CSV, Teilen</td><td class="num">137</td></tr>
             <tr><td><code>Kiosk</code></td><td>Sperrmodus: Anheften, PIN mit Sperre nach Fehlversuchen, App-Klasse</td><td class="num">235</td></tr>
@@ -789,6 +835,9 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
             <tr><td><code>CustomerPicker</code></td><td>Kundenfeld mit Vorschlägen (zuletzt benutzt, Inventur-Kunden)</td><td class="num">61</td></tr>
             <tr><td><code>PackCode</code></td><td>Inhalt der Packlisten-QR-Codes</td><td class="num">51</td></tr>
             <tr><td><code>OtherLists</code></td><td>Index aller anderen Listen für die Warnung, mit Cache je Datei</td><td class="num">69</td></tr>
+            <tr><th colspan="3" style="text-transform:none;letter-spacing:0">de/lager/app – Lager</th></tr>
+            <tr><td><code>LagerActivity</code></td><td>Palette scannen, Platz eingeben, Mail an Gmail übergeben, Verlauf, Empfänger-Adresse</td><td class="num">370</td></tr>
+            <tr><td><code>Lager</code></td><td>Mail-Betreff und -Text (auch für Packlisten-QR), Verlauf, Adressprüfung, CSV</td><td class="num">105</td></tr>
             <tr><th colspan="3" style="text-transform:none;letter-spacing:0">de/inventur/app – Inventur</th></tr>
             <tr><td><code>Documents</code></td><td>Bestandsaufstellung, Zählliste (PDF), Ergebnis-CSV</td><td class="num">339</td></tr>
             <tr><td><code>CountActivity</code></td><td>verbindet Zähl-Teile, Scan-Routing, Menü</td><td class="num">297</td></tr>
@@ -816,7 +865,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
             <div class="tbl"><table>
               <thead><tr><th>Prüfung</th><th>Umfang</th></tr></thead>
               <tbody>
-                <tr><td>Unit-Tests (92)</td><td>Import mit echter Excel-Datei und Sonderfällen (Formatierungs-Läufe, Lautschrift, Präfixe, erstes Blatt laut Arbeitsmappe), Zähl-Logik inkl. „Speicher voll“, Rückgängig, Nachzählung, Soll von Hand ändern, Option Bestand 0, Multidata mit 1–3 Spalten, Prüfmodus, Formatprüfung, Soll-Liste, Zielmenge, Warnung über andere Listen, Seitenaufteilung der Packliste, Packlisten-QR, Kundenvorschläge, Vorlagen und Namen, Abschließen, Sammel-CSV, Tagesbericht, Fortschritt je Bereich, Format der Zählliste (hoch/quer), Excel-Spaltenbuchstaben, PIN des Sperrmodus inkl. Wartezeit nach Fehlversuchen, vollständiges Speichern/Laden</td></tr>
+                <tr><td>Unit-Tests (97)</td><td>Import mit echter Excel-Datei und Sonderfällen (Formatierungs-Läufe, Lautschrift, Präfixe, erstes Blatt laut Arbeitsmappe), Zähl-Logik inkl. „Speicher voll“, Rückgängig, Nachzählung, Soll von Hand ändern, Option Bestand 0, Multidata mit 1–3 Spalten, Prüfmodus, Formatprüfung, Soll-Liste, Zielmenge, Warnung über andere Listen, Seitenaufteilung der Packliste, Packlisten-QR, Kundenvorschläge, Vorlagen und Namen, Abschließen, Sammel-CSV, Tagesbericht, Fortschritt je Bereich, Format der Zählliste (hoch/quer), Excel-Spaltenbuchstaben, PIN des Sperrmodus inkl. Wartezeit nach Fehlversuchen, Lager-Mail und -Verlauf, vollständiges Speichern/Laden</td></tr>
                 <tr><td>Emulator-Test</td><td>Durchlauf aller Bildschirme auf Android 10 und 11, hell und dunkel, mit Screenshots und gerenderten PDFs; prüft Scans per echtem Broadcast, die Warnung „steht auch in Liste …“, Packlisten (eine und mehrere Seiten, Sammel-Packliste), Wareneingang per QR-Code, abgeschlossene Liste, Folgepaletten-Angebot, Tagesbericht, Zwischenspeicher der Übersichten (folgen jeder Änderung) und eine Datensicherung mit Einspielen</td></tr>
                 <tr><td>Lint</td><td>Androids Prüfwerkzeug bei jeder Änderung</td></tr>
                 <tr><td>Offline-Prüfung</td><td>Berechtigungen, Sicherung und Debug-Status der fertigen APK</td></tr>
@@ -831,7 +880,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
 
     <!-- =============================================================== 6 -->
     <section class="chapter" id="hilfe" data-title="Meldungen und Hilfe">
-      <div class="chap-head"><span class="chap-no">Kapitel 6</span><h2>Meldungen und Hilfe</h2></div>
+      <div class="chap-head"><span class="chap-no">Kapitel 7</span><h2>Meldungen und Hilfe</h2></div>
       <div class="tbl"><table>
         <thead><tr><th>Meldung / Problem</th><th>Bedeutung und Lösung</th></tr></thead>
         <tbody>
@@ -862,10 +911,11 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
 
     <!-- =============================================================== 7 -->
     <section class="chapter" id="versionen" data-title="Versionsgeschichte">
-      <div class="chap-head"><span class="chap-no">Kapitel 7</span><h2>Versionsgeschichte</h2></div>
+      <div class="chap-head"><span class="chap-no">Kapitel 8</span><h2>Versionsgeschichte</h2></div>
       <div class="tbl"><table>
         <thead><tr><th>Version</th><th>Datum</th><th>Wichtigste Änderung</th></tr></thead>
         <tbody>
+          <tr><td class="num">1.43</td><td>01.12.2026</td><td>Neuer Bereich „Lager“: Palette scannen, Lagerplatz eingeben, Mail über Gmail an eine eingestellte Adresse; Verlauf mit erneut senden und CSV</td></tr>
           <tr><td class="num">1.42</td><td>01.12.2026</td><td>Soll-Menge je Artikel von Hand ändern, auch in bestehenden Inventuren; Vermerk mit Soll laut Import in den Dokumenten</td></tr>
           <tr><td class="num">1.41</td><td>11.11.2026</td><td>Neuer Dialog „Neue Liste“ (Spaltenanzahl, „Spalte 1 … n“, optionale Formatierung je Spalte); Multidata-QR-Code für beliebig viele Spalten und nur beim Anlegen wählbar; Prüfmodus zum Abhaken einer Liste per Scan</td></tr>
           <tr><td class="num">1.40</td><td>25.10.2026</td><td>Fehler- und Leistungsprüfung: Excel-Import per SAX (große Dateien ohne Speicherüberlauf), Inventur- und Listen-Übersicht aus zwischengespeicherten Kurzinfos, Zählbildschirm lädt nur bei Änderungen neu, Gesamtübersicht im Hintergrund, Abschließen bei Speicherfehler zurückgesetzt</td></tr>
@@ -893,7 +943,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
           <tr><td class="num">1.0–1.5</td><td>10.10.2026</td><td>ScanListe und Inventur vereint, Offline-Härtung, Fehlerrunden</td></tr>
         </tbody>
       </table></div>
-      <footer class="end">Scan-Portal · Technisches Handbuch · Stand Version 1.42, 01.12.2026. Die Anwender-Anleitung „Scan-Portal – Dokumentation“ beschreibt die Bedienung Schritt für Schritt.</footer>
+      <footer class="end">Scan-Portal · Technisches Handbuch · Stand Version 1.43, 01.12.2026. Die Anwender-Anleitung „Scan-Portal – Dokumentation“ beschreibt die Bedienung Schritt für Schritt.</footer>
     </section>
   </main>
 </div>
