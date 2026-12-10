@@ -143,6 +143,7 @@ object ListStore {
         list.target?.let { put("target", it) }
         if (list.closed) put("closed", true)
         if (list.checkMode) put("checkMode", true)
+        if (list.rangeMode) put("rangeMode", true)
         if (list.checked.isNotEmpty()) put("checked", JSONArray(list.checked.toList()))
         put("created", list.created)
         put("updated", list.updated)
@@ -189,6 +190,7 @@ object ListStore {
             target = if (o.has("target")) o.optInt("target") else null,
             closed = o.optBoolean("closed"),
             checkMode = o.optBoolean("checkMode"),
+            rangeMode = o.optBoolean("rangeMode"),
             checked = LinkedHashSet<String>().apply {
                 o.optJSONArray("checked")?.let { a -> for (i in 0 until a.length()) add(a.getString(i)) }
             },

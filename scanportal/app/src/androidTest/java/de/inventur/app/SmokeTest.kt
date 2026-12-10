@@ -209,6 +209,26 @@ class SmokeTest {
             instr.waitForIdleSync()
             assertFalse(de.scanliste.app.ListStore.load(ctx, gx.id)!!.checkMode)
         }
+        // Bereich von–bis: erste und letzte Nummer scannen → alle dazwischen in der Liste
+        val rg = de.scanliste.app.ScanList(id = "range-test", name = "Bereich Test", columns = mutableListOf("Seriennummer"), withTimestamp = false)
+        rg.add("SN-0005")
+        de.scanliste.app.ListStore.save(ctx, rg)
+        val rgIntent = Intent(ctx, de.scanliste.app.ListActivity::class.java).putExtra(de.scanliste.app.ListActivity.EXTRA_ID, rg.id)
+        ActivityScenario.launch<de.scanliste.app.ListActivity>(rgIntent).use { sc ->
+            instr.waitForIdleSync(); Thread.sleep(400)
+            sc.onActivity { it.findViewById<android.widget.CheckBox>(de.scanportal.app.R.id.range_mode).isChecked = true }
+            instr.waitForIdleSync()
+            ctx.sendBroadcast(Intent(DataWedge.SCAN_ACTION).setPackage(ctx.packageName).putExtra(DataWedge.EXTRA_DATA, "SN-0001"))
+            instr.waitForIdleSync(); Thread.sleep(500)
+            ctx.sendBroadcast(Intent(DataWedge.SCAN_ACTION).setPackage(ctx.packageName).putExtra(DataWedge.EXTRA_DATA, "SN-0012"))
+            instr.waitForIdleSync(); Thread.sleep(600)
+            shot("0d3_bereich")
+            val l = de.scanliste.app.ListStore.load(ctx, rg.id)!!
+            assertTrue(l.rangeMode)
+            assertEquals(12, l.rows.size)                       // 0005 stand schon drin, 11 neu
+            assertEquals("SN-0012", l.rows.last().cells[0])
+        }
+        de.scanliste.app.ListStore.delete(ctx, rg.id)
         // Datensicherung: sichern, Liste löschen, einspielen → Liste ist wieder da
         val bak = File(ctx.cacheDir, "test-sicherung.zip")
         bak.outputStream().use { de.scanportal.app.Backup.write(ctx, it) }

@@ -53,7 +53,22 @@ data class CheckResult(
 sealed class Undone {
     data class Rows(val count: Int) : Undone()
     data class Value(val value: String) : Undone()
+    /** Von–bis-Bereich: so viele Einzelwerte wurden entfernt. */
+    data class Values(val count: Int) : Undone()
 }
+
+/** Ergebnis einer Von–bis-Erfassung. */
+data class RangeResult(
+    val added: Int,
+    /** Schon in der Liste – übersprungen. */
+    val skipped: Int,
+    /** Durch Formatprüfung, Soll-Liste oder Zielmenge nicht übernommen. */
+    val rejected: Int,
+    /** Erste Meldung einer Ablehnung, z. B. „Zielmenge erreicht …“. */
+    val firstProblem: String?,
+    /** Zeile des zuletzt eingetragenen Werts. */
+    val lastRow: Int?,
+)
 
 sealed class AddResult {
     object Empty : AddResult()
@@ -96,6 +111,8 @@ class ScanList(
     var closed: Boolean = false,
     /** Prüfmodus an: Scans werden nicht eingetragen, sondern mit den Werten der Liste verglichen. */
     var checkMode: Boolean = false,
+    /** Von–bis-Erfassung: je zwei Scans bilden einen Bereich (Häkchen in der Liste). */
+    var rangeMode: Boolean = false,
     /** Im Prüfmodus schon gescannte (bestätigte) Werte, in der Reihenfolge der Prüfung. */
     val checked: LinkedHashSet<String> = LinkedHashSet(),
 ) {
@@ -184,6 +201,30 @@ class ScanList(
         values.add(value)
         updated = now
         return AddResult.Added(r, c)
+    }
+
+    /**
+     * Von–bis-Erfassung: trägt [values] nacheinander ein wie einzelne Scans. Schon vorhandene Werte werden
+     * übersprungen; Ablehnungen (Format, Soll-Liste) werden gezählt, bei erreichter Zielmenge ist Schluss.
+     */
+    fun addRange(values: List<String>): RangeResult {
+        if (closed) return RangeResult(0, 0, values.size, CLOSED, null)
+        var added = 0; var skipped = 0; var rejected = 0
+        var problem: String? = null
+        var last: Int? = null
+        for ((i, v) in values.withIndex()) {
+            when (val r = add(v)) {
+                is AddResult.Added -> { added++; last = r.row }
+                is AddResult.Duplicate -> skipped++
+                is AddResult.Rejected -> {
+                    if (problem == null) problem = r.message
+                    if (targetReached()) { rejected += values.size - i; break }
+                    rejected++
+                }
+                AddResult.Empty -> {}
+            }
+        }
+        return RangeResult(added, skipped, rejected, problem, last)
     }
 
     /** Werte je Zeile beim Multidata-QR-Code: so viele, wie die Liste Spalten hat. */
@@ -328,11 +369,18 @@ class ScanList(
 
     /**
      * „Letzten Scan rückgängig“. [lastScanRows] = Zeilen des zuletzt gemerkten Scans
-     * (0 = ein Einzelwert, > 0 = ein Multidata-QR-Code, null = nichts gemerkt, z. B. nach Neustart).
+     * (0 = ein Einzelwert, > 0 = ein Multidata-QR-Code, < 0 = so viele Werte eines Von–bis-Bereichs,
+     * null = nichts gemerkt, z. B. nach Neustart).
      * Im Multidata-Modus werden immer ganze Zeilen entfernt – nie eine halbe Zeile.
      * null = Liste war leer.
      */
     fun undoScan(lastScanRows: Int?): Undone? {
+        if (lastScanRows != null && lastScanRows < 0) {
+            // Von–bis-Bereich: so viele Einzelwerte zurücknehmen
+            var n = 0
+            while (n < -lastScanRows && undoLast() != null) n++
+            return if (n > 0) Undone.Values(n) else null
+        }
         val rowsToRemove = when {
             lastScanRows != null && lastScanRows > 0 -> lastScanRows
             genexis -> 1

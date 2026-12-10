@@ -18,6 +18,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -39,6 +40,7 @@ class ListActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_ID = "list_id"
         private const val STATE_PACK = "pending_pack"
+        private const val STATE_RANGE = "range_start"
     }
 
     internal lateinit var list: ScanList
@@ -49,6 +51,10 @@ class ListActivity : AppCompatActivity() {
     private lateinit var input: EditText
     private lateinit var addButton: Button
     private lateinit var checkBox: android.widget.CheckBox
+    private lateinit var rangeBox: android.widget.CheckBox
+
+    /** Von–bis-Erfassung: erste Nummer des Bereichs, wartet auf die zweite. */
+    private var rangeStart: String? = null
     internal lateinit var tones: Tones
     private var receiverRegistered = false
 
@@ -133,6 +139,12 @@ class ListActivity : AppCompatActivity() {
         checkBox = findViewById(R.id.check_mode)
         checkBox.isChecked = list.checkMode
         checkBox.setOnCheckedChangeListener { _, on -> setCheckMode(on) }
+        rangeBox = findViewById(R.id.range_mode)
+        // Multidata-QR-Code verteilt ganze Zeilen – ein Bereich einzelner Nummern passt dort nicht
+        rangeBox.visibility = if (list.genexis) View.GONE else View.VISIBLE
+        rangeBox.isChecked = list.rangeMode && !list.genexis
+        rangeBox.setOnCheckedChangeListener { _, on -> setRangeMode(on) }
+        rangeStart = savedInstanceState?.getString(STATE_RANGE)
 
         tones = Tones(this)
         updateStatus()
@@ -149,6 +161,7 @@ class ListActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         pendingPack?.let { outState.putStringArray(STATE_PACK, arrayOf(it.title, it.customer, it.note, it.sender)) }
+        rangeStart?.let { outState.putString(STATE_RANGE, it) }
     }
 
     override fun onResume() {
@@ -193,6 +206,7 @@ class ListActivity : AppCompatActivity() {
             return false
         }
         val before = list.targetReached()
+        if (list.rangeMode && !list.genexis) return handleRange(raw, before)
         if (list.genexis) {
             val parts = ScanList.splitValues(raw)
             if (parts.isEmpty()) return false
@@ -294,10 +308,87 @@ class ListActivity : AppCompatActivity() {
 
     private fun rowsWord(n: Int) = if (n == 1) "Zeile" else "Zeilen"
 
+    // ---------- Bereich von–bis ----------
+
+    private fun setRangeMode(on: Boolean) {
+        if (on == list.rangeMode) return
+        if (on && list.checkMode) { checkBox.isChecked = false }   // schaltet den Prüfmodus aus
+        list.rangeMode = on
+        if (!persist()) { list.rangeMode = !on; rangeBox.isChecked = !on; return }
+        rangeStart = null
+        updateStatus()
+        showFeedback(
+            if (on) "Bereich von–bis an: erste Nummer scannen, dann die letzte – alle Nummern dazwischen werden eingetragen."
+            else "Bereich von–bis aus: jeder Scan wird wieder einzeln eingetragen.",
+            error = false,
+        )
+    }
+
+    /** Von–bis: erster Scan merkt die Startnummer, zweiter trägt den Bereich ein. true = etwas eingetragen. */
+    private fun handleRange(raw: String, before: Boolean): Boolean {
+        val value = raw.trim()
+        if (value.isEmpty()) return false
+        val start = rangeStart
+        if (start == null) {
+            if (!SerialRange.hasNumber(value)) {
+                showFeedback("✗ „${short(value)}“ endet nicht auf Ziffern – kann kein Bereichsanfang sein.", error = true)
+                tones.error()
+                return false
+            }
+            rangeStart = value
+            updateStatus()
+            showFeedback("Von: ${short(value)} – jetzt die letzte Nummer scannen (Rückgängig verwirft den Anfang)", error = false)
+            tones.ok()
+            return false
+        }
+        val values = when (val r = SerialRange.expand(start, value)) {
+            is SerialRange.Result.Error -> {
+                showFeedback("✗ ${r.message} Von bleibt: ${short(start)}", error = true)
+                tones.error()
+                return false
+            }
+            is SerialRange.Result.Ok -> r.values
+        }
+        val res = list.addRange(values)
+        if (res.added > 0 && !persist()) {
+            repeat(res.added) { list.undoLast() }
+            adapter.notifyDataSetChanged()
+            updateStatus()
+            return false
+        }
+        rangeStart = null
+        adapter.notifyDataSetChanged()
+        updateStatus()
+        val span = "${short(values.first())} – ${short(values.last())}"
+        val extra = buildList {
+            if (res.skipped > 0) add("${res.skipped} schon vorhanden")
+            if (res.rejected > 0) add("${res.rejected} nicht übernommen: ${res.firstProblem?.removeSuffix(" Nicht übernommen.")}")
+        }.joinToString(" · ").let { if (it.isEmpty()) "" else " · $it" }
+        if (res.added == 0) {
+            showFeedback("✗ Bereich $span: nichts eingetragen$extra", error = true)
+            tones.error()
+            return false
+        }
+        pushUndo(-res.added)
+        val warn = otherWarning(values)
+        val text = "✓ ${res.added} ${if (res.added == 1) "Nummer" else "Nummern"} eingetragen: $span$extra${targetNote()}"
+        if (warn != null || res.rejected > 0 || res.skipped > 0) {
+            showFeedback(if (warn != null) "$text\n$warn" else text, error = false, warn = true)
+            tones.error()
+        } else {
+            showFeedback(text, error = false)
+            signalOk()
+        }
+        res.lastRow?.let { recycler.scrollToPosition(it) }
+        offerNext(before)
+        return true
+    }
+
     // ---------- Prüfmodus ----------
 
     private fun setCheckMode(on: Boolean) {
         if (on == list.checkMode) return
+        if (on && list.rangeMode) { list.rangeMode = false; rangeStart = null; rangeBox.isChecked = false }
         list.checkMode = on
         if (!persist()) { list.checkMode = !on; checkBox.isChecked = !on; return }
         checkUndo.clear()
@@ -433,6 +524,7 @@ class ListActivity : AppCompatActivity() {
             return
         }
         addButton.text = "Hinzufügen"
+        if (list.rangeMode && !list.genexis) parts += rangeStart?.let { "BEREICH · von ${short(it)} → letzte Nummer scannen" } ?: "BEREICH · erste Nummer scannen"
         if (list.checked.isNotEmpty()) parts += "Geprüft: ${list.checkedRows()} von ${list.filledRows().size}"
         if (list.closed) parts += "ABGESCHLOSSEN"
         if (list.genexis) parts += "Multidata-QR-Code"
@@ -490,11 +582,18 @@ class ListActivity : AppCompatActivity() {
 
     private fun undo() {
         if (list.checkMode) { undoCheck(); return }
+        if (rangeStart != null) {
+            rangeStart = null
+            updateStatus()
+            showFeedback("↶ Bereichsanfang verworfen – erste Nummer neu scannen", error = false)
+            return
+        }
         if (blockedByClose()) return
         val message = when (val u = list.undoScan(undoStack.removeLastOrNull())) {
             null -> { Toast.makeText(this, "Liste ist leer", Toast.LENGTH_SHORT).show(); return }
             is Undone.Rows -> "↶ Entfernt: ${u.count} ${if (u.count == 1) "Zeile" else "Zeilen"}"
             is Undone.Value -> "↶ Entfernt: ${short(u.value)}"
+            is Undone.Values -> "↶ Bereich entfernt: ${u.count} ${if (u.count == 1) "Nummer" else "Nummern"}"
         }
         adapter.notifyDataSetChanged()
         updateStatus()
