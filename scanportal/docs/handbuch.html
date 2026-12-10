@@ -135,7 +135,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
       <h1>Scan-Portal</h1>
       <p class="lead">Wo in der App was passiert, wie es technisch umgesetzt ist und warum es so gebaut wurde. Für Anwender, die genau wissen wollen, was die App tut, und für jeden, der sie später weiterentwickelt.</p>
       <div class="facts">
-        <span>Stand <b>Version 1.43</b> · 01.12.2026</span>
+        <span>Stand <b>Version 1.44</b> · 10.12.2026</span>
         <span>App-Kennung <b class="mono">de.scanportal.app</b></span>
         <span>Android <b>8.0+</b> (minSdk 26, targetSdk 34)</span>
         <span>Komplett <b>offline</b></span>
@@ -309,6 +309,32 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
             <p>Alle neuen Zeilen werden in einem einzigen Speichervorgang geschrieben. In Listen ohne Multidata-QR-Code landet ein solcher QR-Code als ein Wert in einer Zelle; die Meldung weist darauf hin, eine neue Liste mit Multidata-QR-Code anzulegen.</p>
           </dd>
           <dt class="why">Warum</dt><dd><p>Die Werte eines QR-Codes gehören zeilenweise zusammen. Jede teilweise Übernahme könnte eine Zeile zerreißen und in der CSV falsche Zuordnungen erzeugen. Deshalb gilt strikt „alles oder nichts“, und der Modus ist nur beim Anlegen wählbar – ein späteres Umschalten würde die Spaltenzuordnung bestehender Zeilen durcheinanderbringen. Intern heißt die Einstellung weiterhin <code>genexis</code>, damit ältere Listen und Sicherungen kompatibel bleiben.</p></dd>
+        </dl>
+      </article>
+
+      <article class="feature" id="bereich" data-title="Bereich von–bis">
+        <h3>Bereich von–bis <span class="where">SerialRange.expand · ScanList.addRange · ListActivity.handleRange</span></h3>
+        <dl class="wwww">
+          <dt>Wo</dt><dd><p>In jeder Liste ohne Multidata-QR-Code: Häkchen <b>„Bereich von–bis – erste und letzte Nummer scannen, alle dazwischen eintragen“</b>. Die Statuszeile zeigt „BEREICH · erste Nummer scannen“ bzw. „BEREICH · von … → letzte Nummer scannen“.</p></dd>
+          <dt>Was</dt><dd>
+            <p>Der erste Scan ist die Startnummer, der zweite die Endnummer. Alle Nummern dazwischen, beide eingeschlossen, werden aufsteigend eingetragen – Beispiel GNXS05DFA001 bis GNXS05DFA115 ergibt 115 Einträge. Danach wartet die App wieder auf eine Startnummer, solange das Häkchen gesetzt ist.</p>
+            <div class="tbl"><table>
+              <thead><tr><th>Fall</th><th>Ergebnis</th></tr></thead>
+              <tbody>
+                <tr><td>Endnummer kleiner als Startnummer</td><td>Bereich wird trotzdem aufsteigend eingetragen</td></tr>
+                <tr><td>Nummern stehen schon in der Liste</td><td>übersprungen; Meldung z. B. „✓ 112 Nummern eingetragen … · 3 schon vorhanden“ (orange)</td></tr>
+                <tr><td>Anfang der Nummern unterschiedlich</td><td>„Anfang passt nicht …“, nichts eingetragen, Startnummer bleibt</td></tr>
+                <tr><td>Nummer endet nicht auf Ziffern</td><td>abgelehnt</td></tr>
+                <tr><td>Unterschiedlich viele Ziffern mit führender Null (09 / 100)</td><td>„Stellenzahl unterschiedlich …“, abgelehnt</td></tr>
+                <tr><td>Mehr als 5000 Nummern</td><td>„Bereich zu groß …“ – schützt vor Fehlscans</td></tr>
+                <tr><td>Zielmenge wird erreicht</td><td>bis zur Zielmenge eingetragen, Rest gemeldet</td></tr>
+                <tr><td>Formatprüfung / Soll-Liste</td><td>gelten für jede Nummer; nicht passende werden gezählt und gemeldet</td></tr>
+                <tr><td>„Letzten Scan rückgängig“</td><td>nimmt den ganzen Bereich zurück; vor dem zweiten Scan verwirft es die Startnummer</td></tr>
+              </tbody>
+            </table></div>
+          </dd>
+          <dt>Wie</dt><dd><p><code>SerialRange</code> zerlegt jede Nummer in Anfang und Ziffern am Ende (regulärer Ausdruck <code>^(.*?)(\d+)$</code>), zählt mit <code>BigInteger</code> (auch sehr lange Nummern) und füllt mit führenden Nullen auf die gemeinsame Stellenzahl auf. <code>ScanList.addRange</code> trägt die Nummern wie einzelne Scans ein und zählt eingetragen / vorhanden / abgelehnt; gespeichert wird einmal am Ende. Im Rückgängig-Stapel steht eine negative Zahl = Anzahl der Werte des Bereichs. Das Häkchen wird mit der Liste gespeichert (<code>rangeMode</code>), die Startnummer nur bis zum Schließen der Liste.</p></dd>
+          <dt class="why">Warum</dt><dd><p>Fortlaufend nummerierte Geräte (z. B. ein Karton mit …001 bis …115) müssen nicht einzeln gescannt werden. Ohne Rückfrage geht es am schnellsten; die Obergrenze und „Rückgängig“ für den ganzen Bereich fangen Fehlscans ab. In Multidata-Listen gibt es die Funktion nicht, weil dort jede Zeile mehrere zusammengehörige Werte hat. Prüfmodus und Bereich schließen sich gegenseitig aus.</p></dd>
         </dl>
       </article>
 
@@ -822,12 +848,13 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
             <tr><td><code>DataWedge</code></td><td>Scanner-Profil</td><td class="num">89</td></tr>
             <tr><td><code>SafeFile</code></td><td>sicheres Schreiben</td><td class="num">29</td></tr>
             <tr><th colspan="3" style="text-transform:none;letter-spacing:0">de/scanliste/app – Scannen</th></tr>
-            <tr><td><code>ListActivity</code></td><td>Liste, Scan-Verarbeitung, Rückmeldung, Menü</td><td class="num">658</td></tr>
-            <tr><td><code>ScanList</code></td><td>Datenmodell und Regeln: Erfassen, Multidata, Prüfungen, Prüfmodus, Abschluss, Rückgängig</td><td class="num">371</td></tr>
+            <tr><td><code>ListActivity</code></td><td>Liste, Scan-Verarbeitung, Bereich von–bis, Prüfmodus, Rückmeldung, Menü</td><td class="num">757</td></tr>
+            <tr><td><code>ScanList</code></td><td>Datenmodell und Regeln: Erfassen, Bereich, Multidata, Prüfungen, Prüfmodus, Abschluss, Rückgängig</td><td class="num">419</td></tr>
             <tr><td><code>MainActivity</code></td><td>Listen-Übersicht, Dialog „Neue Liste“, Umbenennen, Abschließen, Löschen</td><td class="num">309</td></tr>
             <tr><td><code>ListTools</code></td><td>Dialoge Formatprüfung, Zielmenge, Soll-Liste, Packliste, Abschließen, Folgepalette, Vorlage, Packlisten-Code, Prüfmodus (fehlende, zurücksetzen)</td><td class="num">465</td></tr>
             <tr><td><code>PackList</code></td><td>Packliste und Sammel-Packliste als PDF mit QR-Seiten, Seitenaufteilung</td><td class="num">270</td></tr>
-            <tr><td><code>ListStore</code></td><td>Speichern/Laden der Listen, zwischengespeicherte Kurzinfos</td><td class="num">197</td></tr>
+            <tr><td><code>ListStore</code></td><td>Speichern/Laden der Listen, zwischengespeicherte Kurzinfos</td><td class="num">199</td></tr>
+            <tr><td><code>SerialRange</code></td><td>Bereich von–bis: Nummern zwischen zwei Seriennummern</td><td class="num">57</td></tr>
             <tr><td><code>Csv</code></td><td>CSV-Aufbau und Dateiname</td><td class="num">50</td></tr>
             <tr><td><code>OverviewTools</code></td><td>Übersicht: Vorlagen, Sammelexport, Tagesbericht</td><td class="num">238</td></tr>
             <tr><td><code>ListReports</code></td><td>Sammel-CSV, Tagesbericht (Rechnung, PDF, CSV)</td><td class="num">197</td></tr>
@@ -865,7 +892,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
             <div class="tbl"><table>
               <thead><tr><th>Prüfung</th><th>Umfang</th></tr></thead>
               <tbody>
-                <tr><td>Unit-Tests (97)</td><td>Import mit echter Excel-Datei und Sonderfällen (Formatierungs-Läufe, Lautschrift, Präfixe, erstes Blatt laut Arbeitsmappe), Zähl-Logik inkl. „Speicher voll“, Rückgängig, Nachzählung, Soll von Hand ändern, Option Bestand 0, Multidata mit 1–3 Spalten, Prüfmodus, Formatprüfung, Soll-Liste, Zielmenge, Warnung über andere Listen, Seitenaufteilung der Packliste, Packlisten-QR, Kundenvorschläge, Vorlagen und Namen, Abschließen, Sammel-CSV, Tagesbericht, Fortschritt je Bereich, Format der Zählliste (hoch/quer), Excel-Spaltenbuchstaben, PIN des Sperrmodus inkl. Wartezeit nach Fehlversuchen, Lager-Mail und -Verlauf, vollständiges Speichern/Laden</td></tr>
+                <tr><td>Unit-Tests (106)</td><td>Import mit echter Excel-Datei und Sonderfällen (Formatierungs-Läufe, Lautschrift, Präfixe, erstes Blatt laut Arbeitsmappe), Zähl-Logik inkl. „Speicher voll“, Rückgängig, Nachzählung, Soll von Hand ändern, Option Bestand 0, Multidata mit 1–3 Spalten, Prüfmodus, Bereich von–bis, Formatprüfung, Soll-Liste, Zielmenge, Warnung über andere Listen, Seitenaufteilung der Packliste, Packlisten-QR, Kundenvorschläge, Vorlagen und Namen, Abschließen, Sammel-CSV, Tagesbericht, Fortschritt je Bereich, Format der Zählliste (hoch/quer), Excel-Spaltenbuchstaben, PIN des Sperrmodus inkl. Wartezeit nach Fehlversuchen, Lager-Mail und -Verlauf, vollständiges Speichern/Laden</td></tr>
                 <tr><td>Emulator-Test</td><td>Durchlauf aller Bildschirme auf Android 10 und 11, hell und dunkel, mit Screenshots und gerenderten PDFs; prüft Scans per echtem Broadcast, die Warnung „steht auch in Liste …“, Packlisten (eine und mehrere Seiten, Sammel-Packliste), Wareneingang per QR-Code, abgeschlossene Liste, Folgepaletten-Angebot, Tagesbericht, Zwischenspeicher der Übersichten (folgen jeder Änderung) und eine Datensicherung mit Einspielen</td></tr>
                 <tr><td>Lint</td><td>Androids Prüfwerkzeug bei jeder Änderung</td></tr>
                 <tr><td>Offline-Prüfung</td><td>Berechtigungen, Sicherung und Debug-Status der fertigen APK</td></tr>
@@ -915,6 +942,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
       <div class="tbl"><table>
         <thead><tr><th>Version</th><th>Datum</th><th>Wichtigste Änderung</th></tr></thead>
         <tbody>
+          <tr><td class="num">1.44</td><td>10.12.2026</td><td>Bereich von–bis: erste und letzte Seriennummer scannen, alle Nummern dazwischen werden eingetragen</td></tr>
           <tr><td class="num">1.43</td><td>01.12.2026</td><td>Neuer Bereich „Lager“: Palette scannen, Lagerplatz eingeben, Mail über Gmail an eine eingestellte Adresse; Verlauf mit erneut senden und CSV</td></tr>
           <tr><td class="num">1.42</td><td>01.12.2026</td><td>Soll-Menge je Artikel von Hand ändern, auch in bestehenden Inventuren; Vermerk mit Soll laut Import in den Dokumenten</td></tr>
           <tr><td class="num">1.41</td><td>11.11.2026</td><td>Neuer Dialog „Neue Liste“ (Spaltenanzahl, „Spalte 1 … n“, optionale Formatierung je Spalte); Multidata-QR-Code für beliebig viele Spalten und nur beim Anlegen wählbar; Prüfmodus zum Abhaken einer Liste per Scan</td></tr>
@@ -943,7 +971,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
           <tr><td class="num">1.0–1.5</td><td>10.10.2026</td><td>ScanListe und Inventur vereint, Offline-Härtung, Fehlerrunden</td></tr>
         </tbody>
       </table></div>
-      <footer class="end">Scan-Portal · Technisches Handbuch · Stand Version 1.43, 01.12.2026. Die Anwender-Anleitung „Scan-Portal – Dokumentation“ beschreibt die Bedienung Schritt für Schritt.</footer>
+      <footer class="end">Scan-Portal · Technisches Handbuch · Stand Version 1.44, 10.12.2026. Die Anwender-Anleitung „Scan-Portal – Dokumentation“ beschreibt die Bedienung Schritt für Schritt.</footer>
     </section>
   </main>
 </div>
