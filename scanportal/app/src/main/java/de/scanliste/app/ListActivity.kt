@@ -316,6 +316,7 @@ class ListActivity : AppCompatActivity() {
         list.rangeMode = on
         if (!persist()) { list.rangeMode = !on; rangeBox.isChecked = !on; return }
         rangeStart = null
+        invalidateOptionsMenu()
         updateStatus()
         showFeedback(
             if (on) "Bereich von–bis an: erste Nummer scannen, dann die letzte – alle Nummern dazwischen werden eingetragen."
@@ -643,6 +644,10 @@ class ListActivity : AppCompatActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.list_menu, menu)
+        menu.findItem(R.id.action_range)?.apply {
+            isVisible = !list.genexis     // wie das Häkchen: nicht in Multidata-Listen
+            isChecked = list.rangeMode
+        }
         val checking = list.checkMode || list.checked.isNotEmpty()
         menu.findItem(R.id.action_check_missing)?.isVisible = checking
         menu.findItem(R.id.action_check_reset)?.isVisible = list.checked.isNotEmpty()
@@ -662,6 +667,7 @@ class ListActivity : AppCompatActivity() {
         R.id.action_close -> { tools.toggleClosed(); true }
         R.id.action_next -> { tools.nextPalette(auto = false); true }
         R.id.action_template -> { tools.saveTemplate(); true }
+        R.id.action_range -> { rangeBox.isChecked = !list.rangeMode; true }   // Häkchen schaltet über setRangeMode
         R.id.action_check_missing -> { tools.showUnchecked(); true }
         R.id.action_check_reset -> { tools.resetCheck(); true }
         R.id.action_rules -> { tools.editRules(); true }

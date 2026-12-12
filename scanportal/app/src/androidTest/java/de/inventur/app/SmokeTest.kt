@@ -227,6 +227,12 @@ class SmokeTest {
             assertTrue(l.rangeMode)
             assertEquals(12, l.rows.size)                       // 0005 stand schon drin, 11 neu
             assertEquals("SN-0012", l.rows.last().cells[0])
+            // dieselbe Option im Menü oben rechts (abhakbar)
+            sc.onActivity { it.openOptionsMenu() }
+            instr.waitForIdleSync(); Thread.sleep(600)
+            shot("0d4_bereich_menue")
+            instr.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            instr.waitForIdleSync()
         }
         de.scanliste.app.ListStore.delete(ctx, rg.id)
         // Datensicherung: sichern, Liste löschen, einspielen → Liste ist wieder da

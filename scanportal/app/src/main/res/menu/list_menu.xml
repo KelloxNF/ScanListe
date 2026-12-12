@@ -9,6 +9,12 @@
         app:showAsAction="ifRoom" />
 
     <item
+        android:id="@+id/action_range"
+        android:checkable="true"
+        android:title="Bereich von–bis"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_export"
         android:title="Als CSV speichern …"
         app:showAsAction="never" />
