@@ -28,7 +28,7 @@ Jede Version ist mit demselben Schlüssel (`app/scanportal.keystore`) signiert. 
   Anzahl nicht durch die Spaltenzahl teilbar ist, eine Zeile halb wäre oder ein Wert schon in einer anderen Zeile
   steht; bereits erfasste Zeilen werden übersprungen. Bei 2+ Spalten werden einzelne Barcodes abgelehnt.
   „Rückgängig“ nimmt immer ganze Zeilen zurück.
-- **Bereich von–bis** (Häkchen in jeder Liste ohne Multidata): erste und letzte Seriennummer scannen, alle Nummern
+- **Bereich von–bis** (Häkchen in jeder Liste ohne Multidata, auch ⋮ → „Bereich von–bis“): erste und letzte Seriennummer scannen, alle Nummern
   dazwischen werden aufsteigend eingetragen (Ziffern am Ende, führende Nullen bleiben, z. B. …001 bis …115).
   Vorhandene Nummern werden übersprungen, höchstens 5000 je Bereich; „Rückgängig“ nimmt den ganzen Bereich zurück.
 - **Prüfmodus** (Häkchen in jeder Liste): Scans werden nicht eingetragen, sondern mit der Liste verglichen –

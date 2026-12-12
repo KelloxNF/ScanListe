@@ -135,7 +135,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
       <h1>Scan-Portal</h1>
       <p class="lead">Wo in der App was passiert, wie es technisch umgesetzt ist und warum es so gebaut wurde. Für Anwender, die genau wissen wollen, was die App tut, und für jeden, der sie später weiterentwickelt.</p>
       <div class="facts">
-        <span>Stand <b>Version 1.44</b> · 10.12.2026</span>
+        <span>Stand <b>Version 1.45</b> · 12.12.2026</span>
         <span>App-Kennung <b class="mono">de.scanportal.app</b></span>
         <span>Android <b>8.0+</b> (minSdk 26, targetSdk 34)</span>
         <span>Komplett <b>offline</b></span>
@@ -315,7 +315,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
       <article class="feature" id="bereich" data-title="Bereich von–bis">
         <h3>Bereich von–bis <span class="where">SerialRange.expand · ScanList.addRange · ListActivity.handleRange</span></h3>
         <dl class="wwww">
-          <dt>Wo</dt><dd><p>In jeder Liste ohne Multidata-QR-Code: Häkchen <b>„Bereich von–bis – erste und letzte Nummer scannen, alle dazwischen eintragen“</b>. Die Statuszeile zeigt „BEREICH · erste Nummer scannen“ bzw. „BEREICH · von … → letzte Nummer scannen“.</p></dd>
+          <dt>Wo</dt><dd><p>In jeder Liste ohne Multidata-QR-Code: Häkchen <b>„Bereich von–bis – erste und letzte Nummer scannen, alle dazwischen eintragen“</b> oder gleichwertig ⋮ → <b>„Bereich von–bis“</b> (abhakbar; beide zeigen immer denselben Zustand). Die Statuszeile zeigt „BEREICH · erste Nummer scannen“ bzw. „BEREICH · von … → letzte Nummer scannen“.</p></dd>
           <dt>Was</dt><dd>
             <p>Der erste Scan ist die Startnummer, der zweite die Endnummer. Alle Nummern dazwischen, beide eingeschlossen, werden aufsteigend eingetragen – Beispiel GNXS05DFA001 bis GNXS05DFA115 ergibt 115 Einträge. Danach wartet die App wieder auf eine Startnummer, solange das Häkchen gesetzt ist.</p>
             <div class="tbl"><table>
@@ -848,7 +848,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
             <tr><td><code>DataWedge</code></td><td>Scanner-Profil</td><td class="num">89</td></tr>
             <tr><td><code>SafeFile</code></td><td>sicheres Schreiben</td><td class="num">29</td></tr>
             <tr><th colspan="3" style="text-transform:none;letter-spacing:0">de/scanliste/app – Scannen</th></tr>
-            <tr><td><code>ListActivity</code></td><td>Liste, Scan-Verarbeitung, Bereich von–bis, Prüfmodus, Rückmeldung, Menü</td><td class="num">757</td></tr>
+            <tr><td><code>ListActivity</code></td><td>Liste, Scan-Verarbeitung, Bereich von–bis, Prüfmodus, Rückmeldung, Menü</td><td class="num">763</td></tr>
             <tr><td><code>ScanList</code></td><td>Datenmodell und Regeln: Erfassen, Bereich, Multidata, Prüfungen, Prüfmodus, Abschluss, Rückgängig</td><td class="num">419</td></tr>
             <tr><td><code>MainActivity</code></td><td>Listen-Übersicht, Dialog „Neue Liste“, Umbenennen, Abschließen, Löschen</td><td class="num">309</td></tr>
             <tr><td><code>ListTools</code></td><td>Dialoge Formatprüfung, Zielmenge, Soll-Liste, Packliste, Abschließen, Folgepalette, Vorlage, Packlisten-Code, Prüfmodus (fehlende, zurücksetzen)</td><td class="num">465</td></tr>
@@ -942,6 +942,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
       <div class="tbl"><table>
         <thead><tr><th>Version</th><th>Datum</th><th>Wichtigste Änderung</th></tr></thead>
         <tbody>
+          <tr><td class="num">1.45</td><td>12.12.2026</td><td>„Bereich von–bis“ zusätzlich als abhakbarer Eintrag im ⋮-Menü der Liste</td></tr>
           <tr><td class="num">1.44</td><td>10.12.2026</td><td>Bereich von–bis: erste und letzte Seriennummer scannen, alle Nummern dazwischen werden eingetragen</td></tr>
           <tr><td class="num">1.43</td><td>01.12.2026</td><td>Neuer Bereich „Lager“: Palette scannen, Lagerplatz eingeben, Mail über Gmail an eine eingestellte Adresse; Verlauf mit erneut senden und CSV</td></tr>
           <tr><td class="num">1.42</td><td>01.12.2026</td><td>Soll-Menge je Artikel von Hand ändern, auch in bestehenden Inventuren; Vermerk mit Soll laut Import in den Dokumenten</td></tr>
@@ -971,7 +972,7 @@ footer.end { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ru
           <tr><td class="num">1.0–1.5</td><td>10.10.2026</td><td>ScanListe und Inventur vereint, Offline-Härtung, Fehlerrunden</td></tr>
         </tbody>
       </table></div>
-      <footer class="end">Scan-Portal · Technisches Handbuch · Stand Version 1.44, 10.12.2026. Die Anwender-Anleitung „Scan-Portal – Dokumentation“ beschreibt die Bedienung Schritt für Schritt.</footer>
+      <footer class="end">Scan-Portal · Technisches Handbuch · Stand Version 1.45, 12.12.2026. Die Anwender-Anleitung „Scan-Portal – Dokumentation“ beschreibt die Bedienung Schritt für Schritt.</footer>
     </section>
   </main>
 </div>
