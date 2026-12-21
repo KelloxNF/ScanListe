@@ -46,6 +46,18 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           gradle assembleDebug assembleDebugAndroidTest --no-daemon
 
+      # Der Emulator braucht rund 7,4 GB frei für seine Datenpartition. Auf ubuntu-24.04 waren
+      # zeitweise nur 6,8 GB frei: Er brach dann sofort ab, und der Schritt wartete 25 Minuten
+      # vergeblich auf den Start (1.42, 1.44). Daher nicht benötigte Werkzeuge entfernen.
+      - name: Speicherplatz freigeben
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/node_modules /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost /usr/local/share/powershell
+          df -h /
+          frei=$(df -m --output=avail "$HOME" | tail -1)
+          [ "$frei" -ge 9000 ] || { echo "::error title=Speicherplatz::Nur $frei MB frei, der Emulator braucht rund 7400 MB"; exit 1; }
+
       - name: Durchlauf im Emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:

@@ -58,7 +58,7 @@ Zweige `scanportal-screenshots-*`, `scanportal-pruefbericht` und `scanportal-lin
 
 ## Stand der Prüfungen
 - 106 Unit-Tests; alle drei Workflows für `bc6c01d` erfolgreich.
-- Der Emulator-Test zum letzten 1.44-Commit schlug nach 30 Minuten fehl, der zu 1.45 lief durch. Ursache nicht untersucht.
+- Die Emulator-Tests zu 1.42 und 1.44 scheiterten nach 30 Minuten, jeweils nur API 30. Ursache war zu wenig freier Platz auf dem Runner: Der Emulator brach sofort ab („Not enough space to create userdata partition“), und der Schritt wartete bis zum Zeitlimit. Seit dem 21.12.2026 gibt `scanportal-test.yml` vor dem Start Platz frei und bricht mit klarer Meldung ab, wenn trotzdem weniger als 9 GB frei sind.
 - Keine TODO- oder FIXME-Vermerke im Code.
 
 ## Offen
